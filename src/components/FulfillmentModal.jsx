@@ -1,0 +1,436 @@
+import React, { useEffect, useState } from 'react'
+import {
+  Box,
+  CheckCircle2,
+  ClipboardList,
+  Download,
+  Layers,
+  LayoutGrid,
+  Package,
+  Send,
+  X,
+} from 'lucide-react'
+import { formatCurrency } from '../services/authService'
+
+export default function FulfillmentModal({
+  isOpen,
+  project,
+  user,
+  fulfillment,
+  onClose,
+}) {
+  const [mergedSent, setMergedSent] = useState(false)
+  const [sentSpaceIds, setSentSpaceIds] = useState({})
+  const [groupMode, setGroupMode] = useState('space') // 'space' | 'sku'
+
+  useEffect(() => {
+    setMergedSent(false)
+    setSentSpaceIds({})
+  }, [project?.id])
+
+  if (!isOpen || !project) return null
+
+  const spaceGroups = fulfillment.spaceGroups || []
+
+  const handleSendSpaceQuotation = (space) => {
+    setSentSpaceIds((prev) => ({ ...prev, [space.spaceId]: true }))
+  }
+
+  const handleMergeAndSendQuotation = () => {
+    const allSent = {}
+    spaceGroups.forEach((sp) => {
+      if (sp.items.length > 0) {
+        allSent[sp.spaceId] = true
+      }
+    })
+    setSentSpaceIds(allSent)
+    setMergedSent(true)
+  }
+
+  const currency = user?.currency || null
+
+  const handleExportJson = () => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      consultant: user?.fullname || user?.name || '',
+      company: user?.company || '',
+      email: user?.email || '',
+      currency: currency?.cur_code || 'USD',
+      project: {
+        id: project.id,
+        name: project.name,
+        client: project.client,
+        location: project.location,
+      },
+      summary: {
+        totalSpaces: fulfillment.spaceCount,
+        totalFulfillmentUnits: fulfillment.totalUnits,
+        estimatedTotal: fulfillment.totalValue,
+        currencyCode: currency?.cur_code || 'USD',
+      },
+      spaceAllocations: spaceGroups,
+      wishlistItems: fulfillment.rows,
+    }
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json',
+    })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${project.id}-fulfillment-boq.json`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-slate-950/80 backdrop-blur-sm p-4">
+      <div className="flex max-h-[88vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 shadow-2xl">
+        {/* Header */}
+        <div className="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 px-6 py-4 bg-slate-50/70 dark:bg-slate-950/60">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30">
+              <ClipboardList className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                Project Fulfillment &amp; Wishlist BOQ
+              </div>
+              <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+                {project.name}
+              </h2>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {/* Group View Toggle */}
+            <div className="flex items-center rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 p-0.5 shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setGroupMode('space')}
+                className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition cursor-pointer ${
+                  groupMode === 'space'
+                    ? 'bg-slate-900 dark:bg-slate-700 text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                }`}
+              >
+                <Layers className="h-3.5 w-3.5" />
+                By Space
+              </button>
+              <button
+                type="button"
+                onClick={() => setGroupMode('sku')}
+                className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition cursor-pointer ${
+                  groupMode === 'sku'
+                    ? 'bg-slate-900 dark:bg-slate-700 text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                }`}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+                By SKU
+              </button>
+            </div>
+
+            <button
+              onClick={onClose}
+              className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* KPI Summary Strip */}
+        <div className="grid grid-cols-3 gap-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/40 px-6 py-4">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-3 shadow-2xs">
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              Spaces / Sub-Spaces
+            </div>
+            <div className="mt-1 font-display text-xl font-bold text-slate-900 dark:text-white">
+              {fulfillment.spaceCount}
+            </div>
+          </div>
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-3 shadow-2xs">
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              Total Products to Fulfill
+            </div>
+            <div className="mt-1 font-display text-xl font-bold text-amber-600 dark:text-amber-400">
+              {fulfillment.totalUnits.toLocaleString()} pcs
+            </div>
+          </div>
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-3 shadow-2xs">
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              Estimated Project Value
+            </div>
+            <div className="mt-1 font-display text-xl font-bold text-emerald-600 dark:text-emerald-400">
+              {formatCurrency(fulfillment.totalValue, currency)}
+            </div>
+          </div>
+        </div>
+
+        {/* Line Items Table */}
+        <div className="flex-1 overflow-y-auto p-6">
+          {fulfillment.rows.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+              No furniture products composed in this project yet.
+            </div>
+          ) : groupMode === 'space' ? (
+            <div className="space-y-4">
+              {spaceGroups.map((space) => (
+                <div
+                  key={space.spaceId}
+                  className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/40 shadow-2xs"
+                >
+                  {/* Space Allocation Section Header */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/70 px-4 py-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Package className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                      <div className="flex items-center gap-1.5 text-xs">
+                        {space.parentName && (
+                          <>
+                            <span className="text-slate-500 dark:text-slate-400">
+                              {space.parentName}
+                            </span>
+                            <span className="text-slate-400 dark:text-slate-600">
+                              ›
+                            </span>
+                          </>
+                        )}
+                        <span className="font-display font-bold text-slate-900 dark:text-white">
+                          {space.spaceName}
+                        </span>
+                      </div>
+                      {space.width && space.depth && (
+                        <span className="rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                          {space.width}m × {space.depth}m
+                        </span>
+                      )}
+                      {space.multiplier > 1 && (
+                        <span className="rounded-md border border-amber-300/80 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                          × {space.multiplier} Units
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-3 text-xs">
+                      <span className="font-semibold text-amber-700 dark:text-amber-300">
+                        {space.totalUnits.toLocaleString()} pcs
+                      </span>
+                      <span className="h-3.5 w-px bg-slate-200 dark:bg-slate-700" />
+                      <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                        {formatCurrency(space.subtotal, currency)}
+                      </span>
+                      {space.items.length > 0 && (
+                        <>
+                          <span className="h-3.5 w-px bg-slate-200 dark:bg-slate-700" />
+                          {sentSpaceIds[space.spaceId] ? (
+                            <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              Quotation Sent
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleSendSpaceQuotation(space)}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 dark:border-emerald-500/40 bg-white dark:bg-emerald-500/10 hover:bg-emerald-600 hover:border-emerald-600 hover:text-white dark:hover:bg-emerald-500 dark:hover:text-slate-950 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 transition cursor-pointer shadow-2xs"
+                            >
+                              <Send className="h-3 w-3" />
+                              Send Quotation
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  {space.items.length === 0 ? (
+                    <div className="px-4 py-4 text-xs text-slate-400 dark:text-slate-500 italic">
+                      No furniture composed in this space yet.
+                    </div>
+                  ) : (
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-50/40 dark:bg-slate-950/40 text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-800/70">
+                        <tr>
+                          <th className="px-4 py-2">Product &amp; Finish</th>
+                          <th className="px-4 py-2 text-right">Allocation</th>
+                          <th className="px-4 py-2 text-right">Total Qty</th>
+                          <th className="px-4 py-2 text-right">Unit Price</th>
+                          <th className="px-4 py-2 text-right">Subtotal</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
+                        {space.items.map((row) => (
+                          <tr
+                            key={row.key}
+                            className="hover:bg-slate-50/80 dark:hover:bg-slate-800/30 transition"
+                          >
+                            <td className="px-4 py-3 align-top">
+                              <div className="flex items-start gap-2.5">
+                                <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5 shadow-2xs">
+                                  {row.featuredImage ? (
+                                    <img
+                                      src={row.featuredImage}
+                                      alt={row.productName}
+                                      loading="lazy"
+                                      className="h-full w-full object-contain"
+                                    />
+                                  ) : (
+                                    <Box className="h-4 w-4 text-slate-400 dark:text-slate-600" />
+                                  )}
+                                </div>
+                                <div>
+                                  <div className="font-semibold text-slate-900 dark:text-slate-100">
+                                    {row.productName}
+                                  </div>
+                                  <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                                    <span className="font-mono font-semibold text-amber-700 dark:text-amber-300">
+                                      {row.sku}
+                                    </span>{' '}
+                                    · <span>{row.finishLabel || row.color}</span>
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 text-right align-top text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                              {row.multiplier > 1
+                                ? `${row.perSpaceQty} / unit × ${row.multiplier}`
+                                : `${row.perSpaceQty} / unit`}
+                            </td>
+                            <td className="px-4 py-3 text-right align-top font-bold text-amber-700 dark:text-amber-300 whitespace-nowrap">
+                              {row.totalQuantity.toLocaleString()} pcs
+                            </td>
+                            <td className="px-4 py-3 text-right align-top text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                              {formatCurrency(row.unitPrice, currency)}
+                            </td>
+                            <td className="px-4 py-3 text-right align-top font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                              {formatCurrency(row.subtotal, currency)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-slate-950/80 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                  <tr>
+                    <th className="px-4 py-3">Product &amp; Finish</th>
+                    <th className="px-4 py-3">Space Allocation Breakdown</th>
+                    <th className="px-4 py-3 text-right">Total Qty</th>
+                    <th className="px-4 py-3 text-right">Unit Price</th>
+                    <th className="px-4 py-3 text-right">Subtotal</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 dark:divide-slate-800/80 bg-white dark:bg-slate-900/40">
+                  {fulfillment.rows.map((row) => (
+                    <tr
+                      key={row.key}
+                      className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition"
+                    >
+                      <td className="px-4 py-3.5 align-top">
+                        <div className="flex items-start gap-2.5">
+                          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5 shadow-2xs">
+                            {row.featuredImage ? (
+                              <img
+                                src={row.featuredImage}
+                                alt={row.productName}
+                                loading="lazy"
+                                className="h-full w-full object-contain"
+                              />
+                            ) : (
+                              <Box className="h-4 w-4 text-slate-400 dark:text-slate-600" />
+                            )}
+                          </div>
+                          <div>
+                            <div className="font-semibold text-slate-900 dark:text-slate-100">
+                              {row.productName}
+                            </div>
+                            <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                              <span className="font-mono font-semibold text-amber-700 dark:text-amber-300">
+                                {row.sku}
+                              </span>{' '}
+                              · <span>{row.finishLabel || row.color}</span>
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 align-top">
+                        <div className="flex flex-wrap gap-1.5">
+                          {row.breakdown.map((b) => (
+                            <span
+                              key={b.spaceId}
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-950/80 px-2 py-1 text-[11px] text-slate-600 dark:text-slate-300"
+                            >
+                              <Package className="h-3 w-3 text-amber-600 dark:text-amber-400/80" />
+                              <span>{b.spaceLabel}:</span>
+                              <strong className="text-slate-900 dark:text-white">
+                                {b.multiplier > 1
+                                  ? `${b.perSpaceQty} × ${b.multiplier} = ${b.totalQty}`
+                                  : b.totalQty}
+                              </strong>
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 text-right align-top font-bold text-amber-700 dark:text-amber-300 whitespace-nowrap">
+                        {row.totalQuantity.toLocaleString()} pcs
+                      </td>
+                      <td className="px-4 py-3.5 text-right align-top text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                        {formatCurrency(row.unitPrice, currency)}
+                      </td>
+                      <td className="px-4 py-3.5 text-right align-top font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                        {formatCurrency(row.subtotal, currency)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        {/* Footer Actions */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/70 px-6 py-4">
+          <div className="text-xs text-slate-500 dark:text-slate-400">
+            Account:{' '}
+            <span className="font-semibold text-slate-800 dark:text-slate-200">
+              {user?.fullname || user?.name}
+            </span>
+            {user?.company ? ` (${user.company})` : ''} · All `.glb` finish
+            selections are synced live.
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <button
+              onClick={handleExportJson}
+              className="flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export BOQ JSON
+            </button>
+
+            {mergedSent ? (
+              <div className="flex items-center gap-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/20 border border-emerald-300 dark:border-emerald-500/40 px-4 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                <CheckCircle2 className="h-4 w-4" />
+                Merged Quotation Sent
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={fulfillment.rows.length === 0}
+                onClick={handleMergeAndSendQuotation}
+                className="flex items-center gap-1.5 rounded-xl bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-500 dark:hover:bg-emerald-400 disabled:opacity-50 px-5 py-2 text-xs font-semibold text-white dark:text-slate-950 transition cursor-pointer"
+              >
+                <Send className="h-3.5 w-3.5" />
+                Merge &amp; Send Quotation
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
