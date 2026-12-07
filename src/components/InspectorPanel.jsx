@@ -25,6 +25,7 @@ import {
   getMaterialSwatchStyle,
 } from '../utils/surfaceMaterials'
 import { formatCurrency } from '../services/authService'
+import ProductLibrary from './ProductLibrary'
 
 export default function InspectorPanel({
   parentSpace,
@@ -48,6 +49,7 @@ export default function InspectorPanel({
   onUpdateWall,
   onDeleteWall,
   onOpenAddProduct,
+  onAddProduct,
 }) {
   const groupedProducts = useMemo(() => {
     if (!activeSpace?.items) return []
@@ -122,6 +124,9 @@ export default function InspectorPanel({
   }, [activeProduct])
 
   const [surfaceTab, setSurfaceTab] = useState('floor')
+  // Composed Products tab: 'placed' (what is in the space) or 'library' (Triconville catalog, like 2d_floorplan).
+  // Until the user picks one, an empty space opens on the library.
+  const [productTab, setProductTab] = useState(null)
 
   useEffect(() => {
     if (selectedElement?.type === 'subfloor') {
@@ -132,6 +137,10 @@ export default function InspectorPanel({
   }, [selectedElement])
 
   if (!activeSpace) return null
+
+  const productView = productTab || (activeSpace.items?.length ? 'placed' : 'library')
+  // While adding products the panel widens and the library takes the full height.
+  const libraryOpen = productView === 'library'
 
   const subFloors = activeSpace.subFloors || []
   const walls = activeSpace.walls || []
@@ -154,11 +163,11 @@ export default function InspectorPanel({
   }
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col border-l border-slate-200 dark:border-slate-800/90 bg-white dark:bg-slate-950/90 overflow-hidden transition-colors">
+    <aside className={`flex ${libraryOpen ? 'w-[460px]' : 'w-80'} shrink-0 flex-col border-l border-slate-200 dark:border-slate-800/90 bg-white dark:bg-slate-950/90 overflow-hidden transition-[width,background-color] duration-200 ease-out`}>
       {/* Focused Selected Product Group with soft top-to-bottom reveal */}
       <div
         className={`shrink-0 grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
-          isPanelOpen
+          isPanelOpen && !libraryOpen
             ? 'grid-rows-[1fr] opacity-100'
             : 'grid-rows-[0fr] opacity-0 pointer-events-none'
         }`}
@@ -413,7 +422,7 @@ export default function InspectorPanel({
       </div>
 
       {/* Space Floor & Dimensions Editor */}
-      <div className="shrink-0 border-b border-slate-200 dark:border-slate-800/90 p-3.5 space-y-3">
+      <div className={`${libraryOpen ? 'hidden' : ''} shrink-0 border-b border-slate-200 dark:border-slate-800/90 p-3.5 space-y-3`}>
         {/* Highlighted Selected Space Card */}
         {(() => {
           const activeFloorMat = findFloorMaterial(
@@ -828,36 +837,60 @@ export default function InspectorPanel({
 
       {/* Composed Products in Active Space */}
       <div className="flex flex-1 min-h-0 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center justify-between px-4 pt-4 pb-3">
-          <div>
-            <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-              Composed Products
-            </div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">
-              {activeSpace.items?.length || 0} pcs per unit
-              {activeSpace.multiplier > 1
-                ? ` · ${(
-                    (activeSpace.items?.length || 0) * activeSpace.multiplier
-                  ).toLocaleString()} total`
-                : ''}
+        <div className="shrink-0 px-4 pt-4 pb-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                Composed Products
+              </div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                {activeSpace.items?.length || 0} pcs per unit
+                {activeSpace.multiplier > 1
+                  ? ` · ${(
+                      (activeSpace.items?.length || 0) * activeSpace.multiplier
+                    ).toLocaleString()} total`
+                  : ''}
+              </div>
             </div>
           </div>
-          <button
-            onClick={onOpenAddProduct}
-            className="flex items-center gap-1 rounded-lg bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 dark:hover:bg-amber-500/25 border border-amber-300/80 dark:border-amber-500/35 px-2.5 py-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300 transition cursor-pointer"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Add
-          </button>
+          <div className="mt-2.5 grid grid-cols-2 rounded-lg bg-slate-100 dark:bg-slate-900 p-0.5" role="tablist" aria-label="Products">
+            {[
+              ['placed', `In this space (${activeSpace.items?.length || 0})`],
+              ['library', 'Add products'],
+            ].map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={productView === id}
+                onClick={() => setProductTab(id)}
+                className={`flex items-center justify-center gap-1 rounded-md px-2 py-1.5 text-[11px] font-semibold transition cursor-pointer ${
+                  productView === id
+                    ? 'bg-white dark:bg-slate-700 text-amber-700 dark:text-amber-300 shadow-sm'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                {id === 'library' && <Plus className="h-3 w-3" />}
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
 
+        {productView === 'library' ? (
+          <ProductLibrary currency={currency} onAddProduct={onAddProduct} />
+        ) : (
         <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-4">
           {groupedProducts.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-800 p-4 text-center text-xs text-slate-500">
-              No furniture placed yet. Click{' '}
-              <span className="font-semibold text-amber-600 dark:text-amber-300">
-                + Add Product
-              </span>{' '}
+              No furniture placed yet. Open{' '}
+              <button
+                type="button"
+                onClick={() => setProductTab('library')}
+                className="font-semibold text-amber-600 dark:text-amber-300 hover:underline cursor-pointer"
+              >
+                Add products
+              </button>{' '}
               to compose this space.
             </div>
           ) : (
@@ -936,6 +969,7 @@ export default function InspectorPanel({
             </div>
           )}
         </div>
+        )}
       </div>
     </aside>
   )

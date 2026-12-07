@@ -40,3 +40,13 @@
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(148, 163, 184, 0.55);
 }
+
+/* Model loading bar: sliding stripe while the server compresses a model (no byte count yet) */
+@keyframes model-bar-slide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+.model-bar-indeterminate { animation: model-bar-slide 1.1s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .model-bar-indeterminate { animation: none; width: 100%; opacity: 0.55; }
+}

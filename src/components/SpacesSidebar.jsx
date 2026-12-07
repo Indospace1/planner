@@ -408,26 +408,51 @@ export default function SpacesSidebar({
         {project.spaces.map((space) => {
           if (space.hasSubSpaces) {
             const isCollapsed = collapsed[space.id]
+            const zoneActive = selectedSpaceId === space.id
+            // Clicking the zone name shows all its rooms as one floor plan (and opens the list);
+            // the chevron only opens or closes the list.
+            const openZone = () => {
+              onSelectSpace(space.id)
+              setCollapsed((prev) => ({ ...prev, [space.id]: false }))
+            }
             return (
               <div
                 key={space.id}
-                className="rounded-xl border border-slate-200 dark:border-slate-800/90 bg-slate-50/70 dark:bg-slate-900/40 overflow-hidden"
+                className={`rounded-xl border overflow-hidden ${
+                  zoneActive
+                    ? 'border-amber-400 dark:border-amber-500/60 bg-slate-50/70 dark:bg-slate-900/40'
+                    : 'border-slate-200 dark:border-slate-800/90 bg-slate-50/70 dark:bg-slate-900/40'
+                }`}
               >
-                <div className="group/grp flex items-center justify-between gap-1 px-3 py-2.5 bg-slate-100/80 dark:bg-slate-900/80">
+                <div
+                  className={`group/grp flex items-center justify-between gap-1 px-2 py-2.5 ${
+                    zoneActive
+                      ? 'bg-amber-50 dark:bg-amber-500/10'
+                      : 'bg-slate-100/80 dark:bg-slate-900/80'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(space.id)}
+                    aria-expanded={!isCollapsed}
+                    aria-label={`${isCollapsed ? 'Show' : 'Hide'} spaces in ${space.name}`}
+                    className="rounded p-0.5 shrink-0 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition cursor-pointer"
+                  >
+                    {isCollapsed ? (
+                      <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                    )}
+                  </button>
                   <div
                     role="button"
                     tabIndex={0}
-                    onClick={() => toggleGroup(space.id)}
-                    onKeyDown={(e) =>
-                      handleRoleButtonKeyDown(e, () => toggleGroup(space.id))
-                    }
+                    aria-current={zoneActive ? 'true' : undefined}
+                    title={`Show ${space.name} as one floor plan`}
+                    onClick={openZone}
+                    onKeyDown={(e) => handleRoleButtonKeyDown(e, openZone)}
                     className="flex flex-1 items-center gap-1.5 text-left min-w-0 cursor-pointer"
                   >
-                    {isCollapsed ? (
-                      <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                    ) : (
-                      <ChevronDown className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
-                    )}
                     {isCollapsed ? (
                       <Folder className="h-3.5 w-3.5 shrink-0 text-slate-500 dark:text-slate-400" />
                     ) : (

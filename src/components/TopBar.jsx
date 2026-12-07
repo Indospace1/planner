@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import {
+  Keyboard,
   AlertCircle,
   Building2,
   Check,
@@ -54,6 +55,7 @@ export default function TopBar({
   onLoadPlannerFile,
   plannerFileStatus,
   onLogout,
+  onOpenShortcuts,
 }) {
   const [accountOpen, setAccountOpen] = useState(false)
   const accountRef = useRef(null)
@@ -148,6 +150,16 @@ export default function TopBar({
           >
             <Save className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
             <span className="hidden lg:inline">Save Planner</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenShortcuts}
+            title="Keyboard shortcuts (?)"
+            aria-label="Keyboard shortcuts"
+            className="flex items-center rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/70 hover:border-amber-400/70 dark:hover:border-amber-500/50 hover:text-amber-700 dark:hover:text-amber-300 px-2.5 py-2 text-slate-600 dark:text-slate-300 transition cursor-pointer shadow-2xs"
+          >
+            <Keyboard className="h-3.5 w-3.5" />
           </button>
         </div>
 

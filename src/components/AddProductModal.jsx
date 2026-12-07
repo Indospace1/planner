@@ -9,6 +9,7 @@ import {
   Search,
   X,
 } from 'lucide-react'
+import { endTask, startTask } from '../services/modelLoader'
 import {
   fetchCategoryGroups,
   fetchProductBySku,
@@ -204,8 +205,10 @@ export default function AddProductModal({
 
   const handleAdd = async (prod) => {
     const qty = getQty(prod.sku)
+    const taskKey = `details:${prod.sku}`
     setAddingSku(prod.sku)
     setAddError(null)
+    startTask(taskKey, prod.name || prod.sku, 'Getting product details…', 5)
     try {
       const fullProduct = await fetchProductBySku(prod.sku, {
         ...prod,
@@ -237,6 +240,7 @@ export default function AddProductModal({
       console.error(err)
       setAddError(`Failed to load 3D configurator for ${prod.sku}: ${err.message}`)
     } finally {
+      endTask(taskKey)
       setAddingSku(null)
     }
   }

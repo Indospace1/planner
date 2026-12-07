@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import mockData from './data/mockData.json'
 import {
@@ -21,6 +21,7 @@ import {
   setStoredAuthToken,
 } from './services/authService'
 import { getDefaultSwatchesForProduct } from './utils/materialUtils'
+import { track } from './services/analytics'
 import AuthModal from './components/AuthModal'
 import StartupModal from './components/StartupModal'
 import TopBar from './components/TopBar'
@@ -33,6 +34,11 @@ import EditProjectModal from './components/EditProjectModal'
 import CreateSpaceModal from './components/CreateSpaceModal'
 import EditSpaceModal from './components/EditSpaceModal'
 import FulfillmentModal from './components/FulfillmentModal'
+import ModelLoadingBar from './components/ModelLoadingBar'
+import ZoneOverview from './components/ZoneOverview'
+import ShortcutsDialog from './components/ShortcutsDialog'
+import { loadProductForPlanner } from './components/ProductLibrary'
+import { useUndoHistory } from './hooks/useUndoHistory'
 
 function findFirstLeafSpaceId(project) {
   if (!project) return null
@@ -166,6 +172,7 @@ export default function App() {
     setAuthUser(null)
     setAuthError(null)
     setProductsMap({})
+    history.reset()
     setProjects([])
     setSelectedProjectId(null)
     setSelectedSpaceId(null)
@@ -182,6 +189,7 @@ export default function App() {
 
   // Start empty by default; user chooses "New Project" or "Demo Rio Planner" after login
   const [projects, setProjects] = useState([])
+  const history = useUndoHistory(projects, setProjects)
   const [selectedProjectId, setSelectedProjectId] = useState(null)
   const [selectedSpaceId, setSelectedSpaceId] = useState(null)
   const [selectedItemId, setSelectedItemId] = useState(null)
@@ -250,6 +258,7 @@ export default function App() {
         }
       })
 
+    history.silent() // filling in product details is not an undo step
     setProjects((prev) =>
       prev.map((proj) => ({
         ...proj,
@@ -332,6 +341,7 @@ export default function App() {
       ? parsed.selectedSpaceId
       : findFirstLeafSpaceId(nextProject)
 
+    history.reset() // a loaded file starts a fresh undo history
     setProjects(parsed.projects)
     setSelectedProjectId(nextProject?.id || null)
     setSelectedSpaceId(nextSpaceId)
@@ -392,6 +402,12 @@ export default function App() {
 
   const { parentSpace, activeSpace } = useMemo(
     () => findLeafSpaceContext(selectedProject, selectedSpaceId),
+    [selectedProject, selectedSpaceId]
+  )
+
+  // A zone (space with sub-spaces) selected in the sidebar shows its full floor plan instead of the 3D view.
+  const overviewZone = useMemo(
+    () => selectedProject?.spaces.find((s) => s.hasSubSpaces && s.id === selectedSpaceId) || null,
     [selectedProject, selectedSpaceId]
   )
 
@@ -549,8 +565,21 @@ export default function App() {
     if (selectedItemId === instanceId) setSelectedItemId(null)
   }
 
-  const handleAddProductToSpace = (product, quantity) => {
+  // at: { x, z } in the space's meters, e.g. where a product was dropped on the floor; otherwise the center.
+  const handleAddProductToSpace = (product, quantity, at = null) => {
     if (!activeSpace || !product) return
+
+    // Usage log: what was added, and what the project already held at the time.
+    const inPlan = (selectedProject?.spaces || [])
+      .flatMap((sp) => (sp.hasSubSpaces ? sp.subSpaces || [] : [sp]))
+      .flatMap((leaf) => leaf.items || [])
+      .map((it) => ({ sku: it.productId, cat: productsMap[it.productId]?.categorySlug ?? null }))
+    track('product_placed', {
+      sku: product.sku || product.id || null,
+      cat: product.categorySlug ?? null,
+      qty: quantity,
+      inPlan,
+    })
 
     // Register or update the dynamically fetched API product in productsMap
     setProductsMap((prev) => ({
@@ -570,8 +599,8 @@ export default function App() {
     for (let i = 0; i < quantity; i++) {
       const col = i % cols
       const row = Math.floor(i / cols)
-      const rawX = (col - (cols - 1) / 2) * stepX
-      const rawZ = (row - (Math.ceil(quantity / cols) - 1) / 2) * stepZ
+      const rawX = (at?.x || 0) + (col - (cols - 1) / 2) * stepX
+      const rawZ = (at?.z || 0) + (row - (Math.ceil(quantity / cols) - 1) / 2) * stepZ
       const halfW = activeSpace.width / 2 - 0.6
       const halfD = activeSpace.depth / 2 - 0.6
       const px = Number(Math.max(-halfW, Math.min(halfW, rawX)).toFixed(2))
@@ -595,6 +624,16 @@ export default function App() {
 
     if (newItems.length > 0) {
       setSelectedItemId(newItems[0].instanceId)
+    }
+  }
+
+  // A catalog card dropped on the floor: fetch the full product, then place it at the drop point.
+  const handleDropProduct = async (prod, at) => {
+    try {
+      const product = await loadProductForPlanner(prod, authUser?.currency)
+      handleAddProductToSpace(product, 1, at)
+    } catch (err) {
+      showPlannerStatus('error', err.message || 'Could not add this product')
     }
   }
 
@@ -639,6 +678,39 @@ export default function App() {
     setSelectedProjectId(newProj.id)
     setSelectedSpaceId(firstSpaceId)
     setSelectedItemId(null)
+  }
+
+  // Import Drawing: the zone of rooms built from a drawing joins the open project, or starts a new one.
+  // An imported plan: a zone of sub-spaces, or one direct space (hasSubSpaces false).
+  const handleImportDrawing = (space) => {
+    const firstLeafId = space.hasSubSpaces ? space.subSpaces?.[0]?.id || null : space.id
+    if (selectedProject) {
+      setProjects((prev) =>
+        prev.map((proj) =>
+          proj.id === selectedProject.id ? { ...proj, spaces: [...proj.spaces, space] } : proj
+        )
+      )
+    } else {
+      const newProj = {
+        id: uid('proj'),
+        name: space.name,
+        client: '',
+        location: '',
+        status: 'In Design',
+        spaces: [space],
+      }
+      setProjects((prev) => [...prev, newProj])
+      setSelectedProjectId(newProj.id)
+    }
+    setSelectedSpaceId(firstLeafId)
+    setSelectedItemId(null)
+    setShowStartupModal(false)
+    showPlannerStatus(
+      'success',
+      space.hasSubSpaces
+        ? `Added ${space.subSpaces.length} spaces from the drawing`
+        : `Added ${space.name} from the drawing`
+    )
   }
 
   const handleUpdateProject = (projectId, patch) => {
@@ -878,36 +950,131 @@ export default function App() {
     setSelectedElement(null)
   }, [selectedSpaceId])
 
-  // Keyboard Delete / Backspace support for selected product, sub-floor, or wall
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key !== 'Delete' && e.key !== 'Backspace') return
-      const target = e.target
-      const tag = target?.tagName?.toUpperCase()
-      if (
-        tag === 'INPUT' ||
-        tag === 'TEXTAREA' ||
-        tag === 'SELECT' ||
-        target?.isContentEditable
-      ) {
-        return
-      }
+  // A dialog is open: product, project, space and fulfillment dialogs, and the startup screen.
+  // Hotkeys are off then, so a key never changes the plan hidden behind a dialog.
+  const anyDialogOpen = Boolean(
+    showStartupModal ||
+      isAddProductOpen ||
+      isNewProjectOpen ||
+      editingProject ||
+      editingSpace ||
+      addSpaceParentId !== undefined ||
+      isFulfillmentOpen
+  )
+  const [isShortcutsOpen, setIsShortcutsOpen] = useState(false)
 
-      if (selectedItemId) {
-        e.preventDefault()
-        handleDeleteItem(selectedItemId)
-      } else if (selectedElement?.type === 'subfloor') {
-        e.preventDefault()
-        handleDeleteSubFloor(selectedElement.id)
-      } else if (selectedElement?.type === 'wall') {
-        e.preventDefault()
-        handleDeleteWall(selectedElement.id)
-      }
+  // Keyboard shortcuts, adapted from 2d_floorplan (full list: ? key or the shortcuts button).
+  // Tool keys (M, W, Z, G, Shift+Z, Enter) live in SpaceCanvas3D; these act on the plan and the selection.
+  const hotkeyRef = useRef(null)
+  hotkeyRef.current = (e) => {
+    const target = e.target
+    const tag = target?.tagName?.toUpperCase()
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) return
+    const mod = e.ctrlKey || e.metaKey
+    const key = e.key.toLowerCase()
+
+    if (e.key === '?' || (e.shiftKey && e.key === '/')) {
+      e.preventDefault()
+      setIsShortcutsOpen((v) => !v)
+      return
+    }
+    if (e.key === 'Escape' && isShortcutsOpen) {
+      setIsShortcutsOpen(false)
+      return
+    }
+    if (anyDialogOpen || isShortcutsOpen) return
+
+    // Undo / redo
+    if (mod && key === 'z') {
+      e.preventDefault()
+      const done = e.shiftKey ? history.redo() : history.undo()
+      if (done) showPlannerStatus('success', e.shiftKey ? 'Redone' : 'Undone')
+      return
+    }
+    if (mod && key === 'y') {
+      e.preventDefault()
+      if (history.redo()) showPlannerStatus('success', 'Redone')
+      return
     }
 
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [selectedItemId, selectedElement, activeSpace])
+    const item = selectedItemId ? activeSpace?.items?.find((i) => i.instanceId === selectedItemId) : null
+
+    // Duplicate
+    if (mod && key === 'd') {
+      if (!item) return
+      e.preventDefault()
+      handleDuplicateItem(item.instanceId)
+      return
+    }
+    if (mod || e.altKey) return
+
+    switch (e.key) {
+      case 'Delete':
+      case 'Backspace':
+        if (item) {
+          e.preventDefault()
+          handleDeleteItem(item.instanceId)
+        } else if (selectedElement?.type === 'subfloor') {
+          e.preventDefault()
+          handleDeleteSubFloor(selectedElement.id)
+        } else if (selectedElement?.type === 'wall') {
+          e.preventDefault()
+          handleDeleteWall(selectedElement.id)
+        }
+        return
+      case 'Escape':
+        if (item || selectedElement) {
+          handleSelectItem(null)
+          handleSelectElement(null)
+        }
+        return
+      case 'r':
+      case 'R':
+      case ',':
+      case '<':
+      case '.':
+      case '>': {
+        if (!item) return
+        e.preventDefault()
+        // R turns 90° clockwise seen from above, < and > turn 45°, like 2d_floorplan.
+        const step = key === 'r' ? -Math.PI / 2 : e.key === ',' || e.key === '<' ? Math.PI / 4 : -Math.PI / 4
+        const turned = (item.rotation || 0) + step
+        const norm = Math.atan2(Math.sin(turned), Math.cos(turned))
+        handleUpdateItemTransform(item.instanceId, { rotation: Number(norm.toFixed(4)) })
+        return
+      }
+      case 'ArrowLeft':
+      case 'ArrowRight':
+      case 'ArrowUp':
+      case 'ArrowDown': {
+        if (!item) return
+        e.preventDefault()
+        // 5 cm per press, 50 cm with Shift; kept inside the space.
+        const step = e.shiftKey ? 0.5 : 0.05
+        const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0
+        const dz = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0
+        const hw = activeSpace.width / 2, hd = activeSpace.depth / 2
+        const x = Number(Math.min(hw, Math.max(-hw, (item.x || 0) + dx)).toFixed(2))
+        const z = Number(Math.min(hd, Math.max(-hd, (item.z || 0) + dz)).toFixed(2))
+        handleMoveItem(item.instanceId, x, z)
+        return
+      }
+      case 'a':
+      case 'A':
+        if (activeSpace && !e.shiftKey) {
+          e.preventDefault()
+          setIsAddProductOpen(true)
+        }
+        return
+      default:
+    }
+  }
+
+  useEffect(() => {
+    const onKey = (e) => hotkeyRef.current?.(e)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   const modalParentSpace =
     typeof addSpaceParentId === 'string'
@@ -949,6 +1116,7 @@ export default function App() {
         onLoadPlannerFile={handleLoadPlannerFile}
         plannerFileStatus={plannerFileStatus}
         onLogout={handleLogout}
+        onOpenShortcuts={() => setIsShortcutsOpen(true)}
       />
 
       <div className="flex flex-1 min-h-0 overflow-hidden">
@@ -967,6 +1135,16 @@ export default function App() {
           onOpenEditSpace={setEditingSpace}
         />
 
+        {overviewZone ? (
+          <ZoneOverview
+            zone={overviewZone}
+            projectName={selectedProject?.name}
+            productsMap={productsMap}
+            isDark={theme === 'dark'}
+            onSelectSpace={handleSelectSpace}
+            hotkeysEnabled={!anyDialogOpen && !isShortcutsOpen}
+          />
+        ) : (
         <SpaceCanvas3D
           isDark={theme === 'dark'}
           project={selectedProject}
@@ -980,9 +1158,16 @@ export default function App() {
           onSelectElement={handleSelectElement}
           onMoveItem={handleMoveItem}
           onAddSubFloor={handleAddSubFloor}
+          onUpdateSubFloor={handleUpdateSubFloor}
           onAddWall={handleAddWall}
           onOpenAddProduct={() => setIsAddProductOpen(true)}
+          onDropProduct={handleDropProduct}
+          onChangeItemSwatch={handleChangeItemSwatch}
+          onResetItemSwatches={handleResetItemSwatches}
+          onBatchSwatchByProduct={handleBatchSwatchByProduct}
+          hotkeysEnabled={!anyDialogOpen && !isShortcutsOpen}
         />
+        )}
 
         <InspectorPanel
           parentSpace={parentSpace}
@@ -1006,6 +1191,7 @@ export default function App() {
           onUpdateWall={handleUpdateWall}
           onDeleteWall={handleDeleteWall}
           onOpenAddProduct={() => setIsAddProductOpen(true)}
+          onAddProduct={handleAddProductToSpace}
         />
       </div>
 
@@ -1036,6 +1222,7 @@ export default function App() {
         parentSpace={modalParentSpace}
         floorMaterials={mockData.floorMaterials}
         onCreateSpace={handleCreateSpace}
+        onImportDrawing={handleImportDrawing}
         onClose={() => setAddSpaceParentId(undefined)}
       />
 
@@ -1045,6 +1232,10 @@ export default function App() {
         onSaveSpace={handleUpdateSpace}
         onClose={() => setEditingSpace(null)}
       />
+
+      <ModelLoadingBar />
+
+      <ShortcutsDialog isOpen={isShortcutsOpen} onClose={() => setIsShortcutsOpen(false)} />
 
       <FulfillmentModal
         isOpen={isFulfillmentOpen}

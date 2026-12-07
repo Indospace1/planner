@@ -1,0 +1,69 @@
+
+export const AI_DEFAULTS = {
+  // Gemini REST endpoint; requests go to `${apiBase}/models/<model>:generateContent`.
+  apiBase: 'https://generativelanguage.googleapis.com/v1beta',
+
+  // Import Drawing: reads walls, rooms, outdoor areas and dimensions from a plan image (two passes).
+  analyze: {
+    model: 'gemini-4-neon',
+    maxOutputTokens: 65536,
+    thinkingBudget: 4096,          // tokens the model may spend reasoning before it answers
+    timeoutMs: 300_000,            // per pass
+    maxImageBytes: 20 * 1024 * 1024,
+  },
+
+ 
+ 
+ 
+ 
+  // AI Render: turns a 3D view snapshot into a photorealistic image.
+  render: {
+    model: 'gemini-2.5-flash-image',
+    timeoutMs: 120_000,
+    maxImageBytes: 20 * 1024 * 1024,
+    // Models offered in the dialog. The default model is added at the top if it is not listed here.
+    models: [
+      { id: 'gemini-nano-banana-2.1', label: 'Gemini Nano Banana 2.1' },
+      { id: 'gemini-2.5-flash-image', label: 'Gemini 2.5 Flash Image (Fast)' },
+      { id: 'gemini-3.1-flash-image', label: 'Gemini 3.1 Flash Image (Balanced)' },
+      { id: 'gemini-3-pro-image', label: 'Gemini 3 Pro Image (High Detail)' },
+      { id: 'gemini-3.1-flash-lite-image', label: 'Gemini 3.1 Flash Lite (Fastest)' },
+    ],
+    // The first entry of each list is the default.
+    styles: [
+      { id: 'architectural', label: 'Photorealistic Architectural', prompt: 'Photorealistic architectural visualization, crisp global illumination, natural materials, subtle ambient occlusion, shot on a 24mm tilt-shift architectural lens.' },
+      { id: 'tropical', label: 'Tropical Resort / Villa', prompt: 'Luxury tropical Bali / resort villa architectural photography, lush palm and frangipani foliage in the background, warm natural teak grain, clear turquoise pool water with subtle caustics.' },
+      { id: 'coastal', label: 'Modern Coastal Beach Club', prompt: 'Modern coastal beach club photography, soft ocean breeze atmosphere, sun-bleached stone and teak textures, bright Mediterranean sky.' },
+      { id: 'minimalist', label: 'Minimalist Editorial', prompt: 'Clean minimalist architectural digest editorial photography, calm neutral palette, refined matte textures, balanced soft shadows.' },
+      { id: 'hospitality', label: 'Warm Hospitality Lounge', prompt: 'High-end boutique hotel & outdoor lounge photography, inviting styled cushions, subtle warm accent lighting, refined outdoor landscaping.' },
+    ],
+    lighting: [
+      { id: 'daylight', label: 'Bright Daylight', prompt: 'Bright natural midday sunlight with crisp soft-edged architectural shadows and clear blue sky.' },
+      { id: 'golden', label: 'Golden Hour Sunset', prompt: 'Golden hour late-afternoon sunlight, warm low-angle sun casting long soft shadows and rich warm reflections.' },
+      { id: 'overcast', label: 'Soft Overcast', prompt: 'Soft diffused overcast daylight, even shadowless illumination ideal for evaluating true material and fabric colors.' },
+      { id: 'evening', label: 'Evening Warm Lights', prompt: 'Twilight blue-hour sky with warm glowing interior lights, subtle underwater pool lighting, and cozy outdoor architectural uplights.' },
+    ],
+  },
+
+  // The AI routes spend the API key, so they need a signed-in planner user.
+  auth: {
+    required: true,
+    verifyUrl: 'https://gopro.indospacegroup.com/api/v-space/myuser',
+    cacheMs: 10 * 60 * 1000,       // how long a checked sign-in is trusted
+  },
+}
+
+const off = (v) => /^(0|false|no|off)$/i.test(String(v ?? ''))
+
+// AI_DEFAULTS with the .env overrides applied, plus the API key.
+export function resolveAiConfig(env = {}) {
+  const d = AI_DEFAULTS
+  return {
+    ...d,
+    apiKey: env.GEMINI_API_KEY || env.GOOGLE_API_KEY || '',
+    referer: env.GEMINI_REFERER || '',
+    analyze: { ...d.analyze, model: (env.GEMINI_MODEL || d.analyze.model).trim() },
+    render: { ...d.render, model: (env.GEMINI_RENDER_MODEL || d.render.model).trim() },
+    auth: { ...d.auth, required: d.auth.required && !off(env.AI_REQUIRE_AUTH) },
+  }
+}

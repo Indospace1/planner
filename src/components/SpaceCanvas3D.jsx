@@ -9,16 +9,46 @@ import {
   Layers,
   PenTool,
   Plus,
+  Sparkles,
   Undo2,
   X,
 } from 'lucide-react'
 import GlbFurnitureMesh from './GlbFurnitureMesh'
-import { computePolygonArea } from '../utils/spaceUtils'
+import { PRODUCT_DRAG_TYPE } from './ProductLibrary'
+import SwatchPopup from './SwatchPopup'
+import { cycleWallsView, WallsViewButton, WallsViewController } from './WallsView'
+import AiRenderModal from './AiRenderModal'
+import CaptureBridge from './CaptureBridge'
+import { getItemFinishSummary } from '../utils/materialUtils'
+import { computePolygonArea, getSurfaceElevationAt } from '../utils/spaceUtils'
 import {
   findFloorMaterial,
   findWallMaterial,
   getSurfaceTexture,
 } from '../utils/surfaceMaterials'
+
+// Turns a screen point (a product dropped from the library) into a floor point in the space, via the camera.
+function DropBridge({ dropRef, invalidateRef }) {
+  const { gl, camera } = useThree()
+  useEffect(() => {
+    const ray = new THREE.Raycaster()
+    const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
+    const hit = new THREE.Vector3()
+    dropRef.current = (clientX, clientY) => {
+      const r = gl.domElement.getBoundingClientRect()
+      const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1)
+      ray.setFromCamera(ndc, camera)
+      return ray.ray.intersectPlane(floor, hit) ? { x: hit.x, z: hit.z } : null
+    }
+    return () => { dropRef.current = null }
+  }, [gl, camera, dropRef])
+  const invalidate = useThree((s) => s.invalidate)
+  useEffect(() => {
+    if (invalidateRef) invalidateRef.current = invalidate
+  }, [invalidate, invalidateRef])
+  return null
+}
+
 
 function CameraRig({ width, depth, spaceKey, viewMode, controlsRef }) {
   const { camera } = useThree()
@@ -100,6 +130,9 @@ function FloorSlab({ width, depth, floorMaterial, floorPolygon }) {
     <group>
       {polygonGeometry ? (
         <mesh
+          // Separate keys: React must not reuse one mesh for both branches, or switching from a shaped room
+          // to a rectangle drops the geometry prop after <boxGeometry> attaches and the floor renders empty.
+          key="floor-poly"
           geometry={polygonGeometry}
           rotation={[-Math.PI / 2, 0, 0]}
           position={[0, -0.14, 0]}
@@ -114,7 +147,7 @@ function FloorSlab({ width, depth, floorMaterial, floorPolygon }) {
           />
         </mesh>
       ) : (
-        <mesh position={[0, -0.07, 0]} receiveShadow>
+        <mesh key="floor-rect" position={[0, -0.07, 0]} receiveShadow>
           <boxGeometry args={[width, 0.14, depth]} />
           <meshStandardMaterial
             key={`${floorMaterial?.id || 'default'}-rect`}
@@ -160,8 +193,10 @@ function SubFloorMesh({
   isSelected,
   isDrawMode,
   isDragging,
+  draggingNodeIndex,
   onSelect,
   onDragMove,
+  onNodePointerDown,
 }) {
   const mat = findFloorMaterial(subFloor.material, floorMaterials)
   const elevation = subFloor.elevation ?? 0.06
@@ -254,6 +289,33 @@ function SubFloorMesh({
           opacity={isSelected ? 1 : 0.45}
         />
       )}
+      {isSelected &&
+        !isDrawMode &&
+        points.map(([x, z], idx) => {
+          const isActive = draggingNodeIndex === idx
+          return (
+            <mesh
+              key={`sf-node-${subFloor.id}-${idx}`}
+              position={[x, elevation + 0.09, z]}
+              onPointerDown={(e) => {
+                if (e.button !== 0) return
+                e.stopPropagation()
+                if (onNodePointerDown) onNodePointerDown(subFloor.id, idx)
+              }}
+              onClick={(e) => e.stopPropagation()}
+              onPointerOver={(e) => {
+                e.stopPropagation()
+                document.body.style.cursor = isActive ? 'grabbing' : 'grab'
+              }}
+              onPointerOut={() => {
+                if (draggingNodeIndex === null) document.body.style.cursor = 'auto'
+              }}
+            >
+              <sphereGeometry args={[isActive ? 0.3 : 0.24, 16, 16]} />
+              <meshBasicMaterial color={isActive ? '#10b981' : '#f59e0b'} />
+            </mesh>
+          )
+        })}
     </group>
   )
 }
@@ -293,9 +355,11 @@ function DrawnWallSegment({
   const mz = (start[1] + end[1]) / 2
   const angle = Math.atan2(-dz, dx)
   const frameColor = wallMat?.frameColor || wallMat?.accentColor || '#334155'
+  // For the walls view (WallsView.jsx): middle, facing direction, and whether it is a low wall that never blocks.
+  const wallView = { mid: [mx, mz], n: [-dz / length, dx / length], low: height < 1.3 }
 
   return (
-    <group position={[mx, 0, mz]} rotation={[0, angle, 0]}>
+    <group position={[mx, 0, mz]} rotation={[0, angle, 0]} userData={{ wallView }}>
       <mesh
         position={[0, height / 2, 0]}
         castShadow={!isCurtain}
@@ -381,30 +445,65 @@ function DrawnWallMesh({ wall, isSelected, isDrawMode, onSelect }) {
   )
 }
 
-function DraftDrawOverlay({ drawMode, draftPoints }) {
-  if (!draftPoints.length) return null
+function DraftDrawOverlay({
+  drawMode,
+  draftPoints,
+  hoverPoint,
+  draggingNodeIndex,
+  onNodePointerDown,
+  onNodeClick,
+}) {
   const isWall = drawMode === 'wall'
-  const linePts = draftPoints.map(([x, z]) => [x, 0.09, z])
-  if (!isWall && draftPoints.length >= 3) {
-    linePts.push([draftPoints[0][0], 0.09, draftPoints[0][1]])
-  }
+  const showHover = Boolean(hoverPoint && draggingNodeIndex === null)
+
+  const previewPolygonPoints = useMemo(() => {
+    if (isWall) return []
+    if (!showHover) return draftPoints
+    const last = draftPoints[draftPoints.length - 1]
+    if (last && last[0] === hoverPoint[0] && last[1] === hoverPoint[1]) {
+      return draftPoints
+    }
+    return [...draftPoints, hoverPoint]
+  }, [isWall, draftPoints, hoverPoint, showHover])
 
   const previewGeometry = useMemo(() => {
-    if (isWall || draftPoints.length < 3) return null
+    if (isWall || previewPolygonPoints.length < 3) return null
     const shape = new THREE.Shape()
-    shape.moveTo(draftPoints[0][0], -draftPoints[0][1])
-    for (let i = 1; i < draftPoints.length; i++) {
-      shape.lineTo(draftPoints[i][0], -draftPoints[i][1])
+    shape.moveTo(previewPolygonPoints[0][0], -previewPolygonPoints[0][1])
+    for (let i = 1; i < previewPolygonPoints.length; i++) {
+      shape.lineTo(previewPolygonPoints[i][0], -previewPolygonPoints[i][1])
     }
     shape.closePath()
     return new THREE.ShapeGeometry(shape)
-  }, [isWall, draftPoints])
+  }, [isWall, previewPolygonPoints])
 
   useEffect(() => {
     return () => {
       if (previewGeometry) previewGeometry.dispose()
     }
   }, [previewGeometry])
+
+  if (!draftPoints.length && !showHover) return null
+
+  const linePts = draftPoints.map(([x, z]) => [x, 0.09, z])
+  if (!isWall && draftPoints.length >= 3) {
+    linePts.push([draftPoints[0][0], 0.09, draftPoints[0][1]])
+  }
+
+  const rubberBandPts =
+    showHover && draftPoints.length > 0
+      ? [
+          [
+            draftPoints[draftPoints.length - 1][0],
+            0.095,
+            draftPoints[draftPoints.length - 1][1],
+          ],
+          [hoverPoint[0], 0.095, hoverPoint[1]],
+          ...(!isWall && draftPoints.length >= 2
+            ? [[draftPoints[0][0], 0.095, draftPoints[0][1]]]
+            : []),
+        ]
+      : []
 
   return (
     <group>
@@ -414,20 +513,82 @@ function DraftDrawOverlay({ drawMode, draftPoints }) {
           rotation={[-Math.PI / 2, 0, 0]}
           position={[0, 0.05, 0]}
         >
-          <meshBasicMaterial color="#f59e0b" transparent opacity={0.22} side={THREE.DoubleSide} />
+          <meshBasicMaterial
+            color="#f59e0b"
+            transparent
+            opacity={0.24}
+            side={THREE.DoubleSide}
+          />
         </mesh>
       )}
-      {draftPoints.map(([x, z], idx) => (
-        <mesh key={idx} position={[x, 0.1, z]}>
-          <sphereGeometry args={[0.2, 16, 16]} />
-          <meshBasicMaterial color={idx === 0 ? '#10b981' : isWall ? '#0284c7' : '#f59e0b'} />
+      {draftPoints.map(([x, z], idx) => {
+        const isActive = draggingNodeIndex === idx
+        const isClosableStart = !isWall && idx === 0 && draftPoints.length >= 3
+        return (
+          <mesh
+            key={`draft-node-${idx}`}
+            position={[x, 0.12, z]}
+            onPointerDown={(e) => {
+              if (e.button !== 0) return
+              e.stopPropagation()
+              if (onNodePointerDown) onNodePointerDown(idx)
+            }}
+            onClick={(e) => {
+              e.stopPropagation()
+              if (onNodeClick) onNodeClick(idx)
+            }}
+            onPointerOver={(e) => {
+              e.stopPropagation()
+              document.body.style.cursor = isActive
+                ? 'grabbing'
+                : isClosableStart
+                ? 'pointer'
+                : 'grab'
+            }}
+            onPointerOut={() => {
+              if (draggingNodeIndex === null) document.body.style.cursor = 'auto'
+            }}
+          >
+            <sphereGeometry args={[isActive ? 0.3 : 0.25, 16, 16]} />
+            <meshBasicMaterial
+              color={
+                isActive
+                  ? '#22c55e'
+                  : idx === 0
+                  ? '#10b981'
+                  : isWall
+                  ? '#0284c7'
+                  : '#f59e0b'
+              }
+            />
+          </mesh>
+        )
+      })}
+      {showHover && (
+        <mesh position={[hoverPoint[0], 0.1, hoverPoint[1]]}>
+          <sphereGeometry args={[0.15, 12, 12]} />
+          <meshBasicMaterial
+            color={isWall ? '#38bdf8' : '#fbbf24'}
+            transparent
+            opacity={0.75}
+          />
         </mesh>
-      ))}
+      )}
       {linePts.length >= 2 && (
         <Line
           points={linePts}
           color={isWall ? '#0284c7' : '#d97706'}
           lineWidth={isWall ? 3.5 : 2.5}
+        />
+      )}
+      {rubberBandPts.length >= 2 && (
+        <Line
+          points={rubberBandPts}
+          color={isWall ? '#38bdf8' : '#f59e0b'}
+          lineWidth={2}
+          dashed
+          dashSize={0.35}
+          gapSize={0.2}
         />
       )}
     </group>
@@ -447,23 +608,115 @@ export default function SpaceCanvas3D({
   onSelectElement,
   onMoveItem,
   onAddSubFloor,
+  onUpdateSubFloor,
   onAddWall,
   onOpenAddProduct,
+  onDropProduct,
+  onChangeItemSwatch,
+  onResetItemSwatches,
+  onBatchSwatchByProduct,
+  hotkeysEnabled = true,
 }) {
   const [viewMode, setViewMode] = useState('3d')
+  const [showGrid, setShowGrid] = useState(true)
+  const [fitKey, setFitKey] = useState(0) // bumped by Shift+Z to re-frame the camera
   const [drawMode, setDrawMode] = useState(null) // null | 'subfloor' | 'wall'
   const [draftPoints, setDraftPoints] = useState([])
+  const [hoverPoint, setHoverPoint] = useState(null)
+  const [cursorPos, setCursorPos] = useState(null)
+  const [drawNotice, setDrawNotice] = useState(null)
   const [draggingId, setDraggingId] = useState(null)
+
+  // Called the moment a product or a drawing point is grabbed. The orbit controls listen to the same pointer
+  // press, and the `enabled` prop below only turns them off after React re-renders, so the camera used to start
+  // orbiting, store that spin, and play it out (damping) when the drag ended. Turn them off right now and throw
+  // away any stored spin, keeping the camera exactly where it is.
+  const freezeCamera = () => {
+    const c = controlsRef.current
+    if (!c) return
+    c.enabled = false
+    const pos = c.object.position.clone()
+    const target = c.target.clone()
+    const damping = c.enableDamping
+    c.enableDamping = false
+    c.update() // applies and clears any stored spin / pan
+    c.object.position.copy(pos)
+    c.target.copy(target)
+    c.update() // nothing left to apply: the camera stays put
+    c.enableDamping = damping
+  }
+  const [draggingNode, setDraggingNode] = useState(null) // null | { kind: 'draft', index } | { kind: 'subfloor', subFloorId, index }
+  const draftPointsRef = useRef([])
+  const drawNoticeTimerRef = useRef(null)
   const justDraggedRef = useRef(false)
+  const nodeMovedRef = useRef(false)
   const controlsRef = useRef()
+  const captureRef = useRef(null)
+  const dropRef = useRef(null)
+  const invalidateRef = useRef(null)
+  const itemGroupsRef = useRef(new Map()) // instanceId -> three.js group, moved directly while dragging
+  const itemDragRef = useRef(null)
+  const registerGroup = useMemo(
+    () => (id, obj) => {
+      if (obj) itemGroupsRef.current.set(id, obj)
+      else itemGroupsRef.current.delete(id)
+    },
+    []
+  )
+  const [dropHover, setDropHover] = useState(false)
+  const [swatchMenu, setSwatchMenu] = useState(null) // { instanceId, x, y } in container pixels
+  const rootRef = useRef(null)
+  const [isRenderOpen, setIsRenderOpen] = useState(false)
   const isDrawMode = Boolean(drawMode)
+
+  const updateDraftPoints = (nextOrUpdater) => {
+    setDraftPoints((prev) => {
+      const next =
+        typeof nextOrUpdater === 'function' ? nextOrUpdater(prev) : nextOrUpdater
+      draftPointsRef.current = next
+      return next
+    })
+  }
+
+  const showDrawNotice = (message) => {
+    setDrawNotice(message)
+    if (drawNoticeTimerRef.current) {
+      window.clearTimeout(drawNoticeTimerRef.current)
+    }
+    drawNoticeTimerRef.current = window.setTimeout(() => {
+      setDrawNotice(null)
+    }, 2500)
+  }
+
+  useEffect(() => {
+    return () => {
+      if (drawNoticeTimerRef.current) {
+        window.clearTimeout(drawNoticeTimerRef.current)
+      }
+    }
+  }, [])
+
+  // Tool hotkeys, adapted from 2d_floorplan: M 3D/2D, W or L wall, Z sub-floor/deck, V or Esc leave drawing,
+  // Enter apply, Backspace remove last point, G grid, Shift+Z fit. Plan and selection keys are in App.jsx.
+  const toolKeysRef = useRef(null)
+  useEffect(() => {
+    const onKey = (e) => toolKeysRef.current?.(e)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   // Reset draw mode when switching spaces
   useEffect(() => {
+    setSwatchMenu(null)
     setDrawMode(null)
-    setDraftPoints([])
+    updateDraftPoints([])
+    setHoverPoint(null)
     setDraggingId(null)
+    setDraggingNode(null)
   }, [activeSpace?.id])
+
+  // Leaving the room mid-drag cancels it (and so does unmounting).
+  useEffect(() => () => itemDragRef.current?.cancel(), [activeSpace?.id])
 
   if (!activeSpace) {
     return (
@@ -505,83 +758,301 @@ export default function SpaceCanvas3D({
   const startDrawMode = (mode) => {
     setViewMode('2d')
     setDrawMode(mode)
-    setDraftPoints([])
+    updateDraftPoints([])
+    setHoverPoint(null)
+    setDraggingNode(null)
     onSelectItem(null)
     if (onSelectElement) onSelectElement(null)
   }
 
   const cancelDrawMode = () => {
     setDrawMode(null)
-    setDraftPoints([])
+    updateDraftPoints([])
+    setHoverPoint(null)
+    setDraggingNode(null)
   }
 
-  const applyDrawing = () => {
-    if (drawMode === 'subfloor') {
-      if (draftPoints.length < 3) return
-      if (onAddSubFloor) onAddSubFloor(draftPoints)
-    } else if (drawMode === 'wall') {
-      if (draftPoints.length < 2) return
-      if (onAddWall) onAddWall(draftPoints)
+  toolKeysRef.current = (e) => {
+    const tag = e.target?.tagName?.toUpperCase()
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return
+    if (!hotkeysEnabled || isRenderOpen || e.ctrlKey || e.metaKey || e.altKey) return
+    const key = e.key.toLowerCase()
+    if (e.shiftKey && key === 'z') {
+      e.preventDefault()
+      setFitKey((n) => n + 1)
+      return
     }
-    setDrawMode(null)
-    setDraftPoints([])
-    setViewMode('3d')
+    if (e.shiftKey) return
+    if (isDrawMode) {
+      if (e.key === 'Escape' || key === 'v') { e.preventDefault(); cancelDrawMode(); return }
+      if (e.key === 'Enter') { e.preventDefault(); applyDrawing(); return }
+      if (e.key === 'Backspace' || e.key === 'Delete') {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        updateDraftPoints((p) => p.slice(0, -1))
+        return
+      }
+    }
+    if (key === 'm') {
+      if (!isDrawMode) setViewMode((v) => (v === '3d' ? '2d' : '3d'))
+    } else if (key === 'w' || key === 'l') {
+      if (drawMode === 'wall') cancelDrawMode()
+      else startDrawMode('wall')
+    } else if (key === 'z') {
+      if (drawMode === 'subfloor') cancelDrawMode()
+      else startDrawMode('subfloor')
+    } else if (key === 'g') {
+      setShowGrid((v) => !v)
+    } else if (key === 'h') {
+      cycleWallsView()
+    } else if (key === 'v') {
+      onSelectItem(null)
+    }
+  }
+
+  const getSnappedPoint = (e) => {
+    const snap = Math.max(width, depth) > 60 ? 1 : 0.5
+    const halfW = width / 2
+    const halfD = depth / 2
+    const clampedX = Math.max(-halfW, Math.min(halfW, e.point.x))
+    const clampedZ = Math.max(-halfD, Math.min(halfD, e.point.z))
+    const sx = Number((Math.round(clampedX / snap) * snap).toFixed(2))
+    const sz = Number((Math.round(clampedZ / snap) * snap).toFixed(2))
+    return [sx, sz]
+  }
+
+  const applyDrawing = (pointsOverride = null) => {
+    const pts = pointsOverride || draftPointsRef.current
+    if (drawMode === 'subfloor') {
+      if (pts.length < 3) return
+      if (onAddSubFloor) onAddSubFloor(pts)
+      updateDraftPoints([])
+      setDraggingNode(null)
+      showDrawNotice('Floor applied')
+    } else if (drawMode === 'wall') {
+      if (pts.length < 2) return
+      if (onAddWall) onAddWall(pts)
+      updateDraftPoints([])
+      setDraggingNode(null)
+      showDrawNotice('Wall applied')
+    }
   }
 
   const handlePlaneClick = (e) => {
     e.stopPropagation()
     if (justDraggedRef.current) return
     if (isDrawMode) {
-      const snap = Math.max(width, depth) > 60 ? 1 : 0.5
-      const halfW = width / 2
-      const halfD = depth / 2
-      const clampedX = Math.max(-halfW, Math.min(halfW, e.point.x))
-      const clampedZ = Math.max(-halfD, Math.min(halfD, e.point.z))
-      const sx = Number((Math.round(clampedX / snap) * snap).toFixed(2))
-      const sz = Number((Math.round(clampedZ / snap) * snap).toFixed(2))
-      setDraftPoints((prev) => [...prev, [sx, sz]])
+      if (e.button !== 0) return
+      const [sx, sz] = getSnappedPoint(e)
+      updateDraftPoints((prev) => {
+        const last = prev[prev.length - 1]
+        if (last && last[0] === sx && last[1] === sz) return prev
+        return [...prev, [sx, sz]]
+      })
       return
     }
     onSelectItem(null)
     if (onSelectElement) onSelectElement(null)
   }
 
-  const moveDraggedItem = (rawX, rawZ, explicitY = null) => {
-    if (!draggingId || isDrawMode) return
-    justDraggedRef.current = true
+  const handlePlaneDoubleClick = (e) => {
+    e.stopPropagation()
+    if (justDraggedRef.current) return
+    if (!isDrawMode) return
+    if (e.button !== 0) return
+    const [sx, sz] = getSnappedPoint(e)
+    const current = draftPointsRef.current
+    const last = current[current.length - 1]
+    const nextPts =
+      last && last[0] === sx && last[1] === sz ? current : [...current, [sx, sz]]
+    if (drawMode === 'wall' && nextPts.length >= 2) {
+      applyDrawing(nextPts)
+    } else if (drawMode === 'subfloor' && nextPts.length >= 3) {
+      applyDrawing(nextPts)
+    }
+  }
+
+  // Product drag, adapted from 2d_floorplan: the pointer is traced on the flat floor plane (so passing over other
+  // products or off the floor keeps working), the product keeps the spot where it was grabbed instead of jumping
+  // to its center, and it moves directly in the scene each frame. The position is saved once on release, as one
+  // undo step, instead of updating the whole planner on every mouse move. Esc cancels the drag.
+  const startItemDrag = (id, ev) => {
+    const item = items.find((it) => it.instanceId === id)
+    const hit = ev && dropRef.current?.(ev.clientX, ev.clientY)
+    if (!item || !hit) return
+    freezeCamera()
+    if (selectedItemId !== id) onSelectItem(id)
     const halfW = width / 2 - 0.35
     const halfD = depth / 2 - 0.35
-    const clampedX = Math.max(-halfW, Math.min(halfW, rawX))
-    const clampedZ = Math.max(-halfD, Math.min(halfD, rawZ))
-    onMoveItem(
-      draggingId,
-      Number(clampedX.toFixed(2)),
-      Number(clampedZ.toFixed(2)),
-      explicitY
-    )
+    const d = {
+      id,
+      dx: item.x - hit.x,
+      dz: item.z - hit.z,
+      startX: ev.clientX,
+      startY: ev.clientY,
+      orig: { x: item.x, y: Number(item.y) || 0, z: item.z },
+      x: item.x,
+      z: item.z,
+      moved: false,
+      raf: 0,
+      last: null,
+    }
+    const place = () => {
+      d.raf = 0
+      const p = d.last && dropRef.current?.(d.last.clientX, d.last.clientY)
+      const obj = itemGroupsRef.current.get(id)
+      if (!p || !obj) return
+      d.x = Math.max(-halfW, Math.min(halfW, p.x + d.dx))
+      d.z = Math.max(-halfD, Math.min(halfD, p.z + d.dz))
+      obj.position.set(d.x, getSurfaceElevationAt(d.x, d.z, subFloors), d.z)
+      invalidateRef.current?.()
+    }
+    const onMove = (e) => {
+      if (!d.moved) {
+        if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < 3) return
+        d.moved = true
+        justDraggedRef.current = true
+      }
+      d.last = { clientX: e.clientX, clientY: e.clientY }
+      if (!d.raf) d.raf = requestAnimationFrame(place)
+    }
+    const finish = (commit) => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onCancel)
+      window.removeEventListener('keydown', onKey, true)
+      if (d.raf) { cancelAnimationFrame(d.raf); place() }
+      itemDragRef.current = null
+      if (d.moved && commit) {
+        onMoveItem(id, Number(d.x.toFixed(3)), Number(d.z.toFixed(3)), null)
+      } else if (d.moved) {
+        itemGroupsRef.current.get(id)?.position.set(d.orig.x, d.orig.y, d.orig.z)
+        invalidateRef.current?.()
+      }
+      setDraggingId(null)
+      document.body.style.cursor = 'auto'
+      window.setTimeout(() => { justDraggedRef.current = false }, 0)
+    }
+    const onUp = () => finish(true)
+    const onCancel = () => finish(false)
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      e.preventDefault()
+      finish(false)
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onCancel)
+    window.addEventListener('keydown', onKey, true)
+    itemDragRef.current = { cancel: onCancel }
+    setDraggingId(id)
+    document.body.style.cursor = 'grabbing'
   }
 
   const handlePlanePointerMove = (e) => {
-    if (!draggingId || isDrawMode) return
-    e.stopPropagation()
-    moveDraggedItem(e.point.x, e.point.z, null)
+    if (draggingNode) {
+      e.stopPropagation()
+      justDraggedRef.current = true
+      nodeMovedRef.current = true
+      const [sx, sz] = getSnappedPoint(e)
+      if (draggingNode.kind === 'draft') {
+        updateDraftPoints((prev) =>
+          prev.map((pt, idx) => (idx === draggingNode.index ? [sx, sz] : pt))
+        )
+      } else if (draggingNode.kind === 'subfloor' && onUpdateSubFloor) {
+        const target = subFloors.find((sf) => sf.id === draggingNode.subFloorId)
+        if (target && Array.isArray(target.points)) {
+          const cur = target.points[draggingNode.index]
+          if (!cur || cur[0] !== sx || cur[1] !== sz) {
+            const nextPoints = target.points.map((pt, idx) =>
+              idx === draggingNode.index ? [sx, sz] : pt
+            )
+            onUpdateSubFloor(target.id, { points: nextPoints })
+          }
+        }
+      }
+      return
+    }
+    if (isDrawMode) {
+      const [sx, sz] = getSnappedPoint(e)
+      setHoverPoint((prev) => (prev && prev[0] === sx && prev[1] === sz ? prev : [sx, sz]))
+      return
+    }
+    if (draggingId) e.stopPropagation() // the product drag runs on window listeners (startItemDrag)
   }
 
   const handlePointerUp = () => {
-    if (draggingId) {
+    if (draggingId || draggingNode) {
       setDraggingId(null)
+      setDraggingNode(null)
       document.body.style.cursor = 'auto'
       window.setTimeout(() => {
         justDraggedRef.current = false
+        nodeMovedRef.current = false
       }, 0)
     }
+  }
+
+  const showFinishTooltip =
+    isDrawMode &&
+    !draggingNode &&
+    Boolean(cursorPos) &&
+    ((drawMode === 'subfloor' && draftPoints.length >= 3) ||
+      (drawMode === 'wall' && draftPoints.length >= 2))
+
+  const handleContainerPointerMove = (e) => {
+    if (!isDrawMode) return
+    const rect = e.currentTarget.getBoundingClientRect()
+    setCursorPos({
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+    })
   }
 
   return (
     <div
       className="relative isolate flex-1 bg-slate-100 dark:bg-gradient-to-b dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 overflow-hidden transition-colors"
+      ref={rootRef}
       onPointerUp={handlePointerUp}
+      // The browser menu never opens over the plan; right-click on a product opens the finish pop-up.
+      onContextMenu={(e) => e.preventDefault()}
+      // Products dragged from the inspector's library land where they are dropped on the floor.
+      onDragOver={(e) => {
+        if (!onDropProduct || isDrawMode || !e.dataTransfer.types.includes(PRODUCT_DRAG_TYPE)) return
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'copy'
+        if (!dropHover) setDropHover(true)
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setDropHover(false)
+      }}
+      onDrop={(e) => {
+        setDropHover(false)
+        const raw = e.dataTransfer.getData(PRODUCT_DRAG_TYPE)
+        if (!raw || !onDropProduct) return
+        e.preventDefault()
+        const p = dropRef.current?.(e.clientX, e.clientY)
+        if (!p) return
+        const hw = width / 2 - 0.3, hd = depth / 2 - 0.3
+        const at = { x: Number(Math.max(-hw, Math.min(hw, p.x)).toFixed(2)), z: Number(Math.max(-hd, Math.min(hd, p.z)).toFixed(2)) }
+        try { onDropProduct(JSON.parse(raw), at) } catch { /* not a product */ }
+      }}
+      onPointerMove={handleContainerPointerMove}
+      onPointerLeave={() => setCursorPos(null)}
     >
+      {/* Cursor Tooltip when ready to finish drawing */}
+      {showFinishTooltip && (
+        <div
+          className="pointer-events-none absolute z-30 rounded-lg border border-slate-700/80 bg-slate-900/90 px-2.5 py-1 text-[11px] font-medium text-white shadow-lg backdrop-blur-sm whitespace-nowrap"
+          style={{
+            left: cursorPos.x + 14,
+            top: cursorPos.y + 14,
+          }}
+        >
+          Left double click to done
+        </div>
+      )}
       {/* Top-Left Space Breadcrumb & Area HUD */}
       <div className="pointer-events-none absolute top-4 left-4 z-10 flex flex-col gap-1.5">
         <div className="pointer-events-auto inline-flex items-center gap-2 rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-700/60 px-3.5 py-2 shadow-md dark:shadow-xl">
@@ -615,8 +1086,38 @@ export default function SpaceCanvas3D({
         </div>
       </div>
 
+      {swatchMenu && (() => {
+        const it = items.find((i) => i.instanceId === swatchMenu.instanceId)
+        const pr = it && productsMap[it.productId]
+        if (!it || !pr) return null
+        return (
+          <SwatchPopup
+            x={swatchMenu.x}
+            y={swatchMenu.y}
+            item={it}
+            product={pr}
+            onChange={onChangeItemSwatch}
+            onReset={onResetItemSwatches}
+            onApplyAll={onBatchSwatchByProduct}
+            onClose={() => setSwatchMenu(null)}
+          />
+        )
+      })()}
+
+      {dropHover && (
+        <div className="pointer-events-none absolute inset-3 z-20 flex items-center justify-center rounded-2xl border-2 border-dashed border-amber-400 bg-amber-400/10">
+          <span className="rounded-lg bg-white/95 dark:bg-slate-900/95 px-3 py-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300 shadow">
+            Drop to place in {activeSpace.name}
+          </span>
+        </div>
+      )}
+
       {/* Top-Right Canvas Controls */}
       <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
+        {viewMode === '3d' && walls.length > 0 && (
+          <WallsViewButton className="rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-700/60 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-amber-400 dark:hover:border-amber-500/50 shadow-md dark:shadow-xl" />
+        )}
+
         {/* 3D / 2D Plan Switcher */}
         <div className="flex items-center rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-700/60 p-1 shadow-md dark:shadow-xl">
           <button
@@ -673,6 +1174,19 @@ export default function SpaceCanvas3D({
           </button>
         )}
 
+        {/* AI Render of the current 3D view */}
+        {!isDrawMode && (
+          <button
+            onClick={() => setIsRenderOpen(true)}
+            disabled={viewMode !== '3d'}
+            className="flex items-center gap-1.5 rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-700/60 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-amber-400 dark:hover:border-amber-500/50 hover:text-amber-700 dark:hover:text-amber-300 transition shadow-md dark:shadow-xl cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+            title={viewMode === '3d' ? 'Generate a photorealistic render of this view' : 'Switch to 3D View to render'}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            AI Render
+          </button>
+        )}
+
         {/* Add Product Popup Trigger */}
         <button
           onClick={onOpenAddProduct}
@@ -683,30 +1197,30 @@ export default function SpaceCanvas3D({
         </button>
       </div>
 
+      {/* Applied Toast Notification */}
+      {drawNotice && (
+        <div className="pointer-events-none absolute bottom-20 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 rounded-xl border border-emerald-300 dark:border-emerald-500/40 bg-emerald-50/95 dark:bg-emerald-950/90 backdrop-blur-md px-4 py-2 text-xs font-semibold text-emerald-800 dark:text-emerald-200 shadow-lg">
+          <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+          <span>{drawNotice}</span>
+        </div>
+      )}
+
       {/* Bottom Helper Bar */}
       {isDrawMode ? (
         <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-10 flex items-center gap-3 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-amber-300 dark:border-amber-500/40 px-4 py-2.5 shadow-xl dark:shadow-2xl">
           <span className="text-xs text-slate-700 dark:text-slate-200 whitespace-nowrap">
             {drawMode === 'wall'
-              ? `Click points inside space to draw wall path (${draftPoints.length} pts)`
-              : `Click points inside space to draw sub-floor / deck (${draftPoints.length} pts)`}
+              ? `Click points to draw wall · Drag nodes to adjust · Double-click to apply (${draftPoints.length} pts)`
+              : `Click points to draw sub-floor · Drag nodes to adjust · Click green node or double-click to apply (${draftPoints.length} pts)`}
           </span>
           <div className="h-4 w-px bg-slate-200 dark:bg-slate-700" />
           <button
-            onClick={() => setDraftPoints((p) => p.slice(0, -1))}
+            onClick={() => updateDraftPoints((p) => p.slice(0, -1))}
             disabled={draftPoints.length === 0}
             className="flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-xs text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white disabled:opacity-40 cursor-pointer"
           >
             <Undo2 className="h-3.5 w-3.5" />
             Undo
-          </button>
-          <button
-            onClick={applyDrawing}
-            disabled={drawMode === 'wall' ? draftPoints.length < 2 : draftPoints.length < 3}
-            className="flex items-center gap-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-3 py-1 text-xs disabled:opacity-40 cursor-pointer whitespace-nowrap"
-          >
-            <Check className="h-3.5 w-3.5" />
-            {drawMode === 'wall' ? 'Apply Wall' : 'Apply Sub-Floor'}
           </button>
           <button
             onClick={cancelDrawMode}
@@ -752,7 +1266,7 @@ export default function SpaceCanvas3D({
         <CameraRig
           width={width}
           depth={depth}
-          spaceKey={activeSpace.id}
+          spaceKey={`${activeSpace.id}:${fitKey}`}
           viewMode={viewMode}
           controlsRef={controlsRef}
         />
@@ -760,7 +1274,7 @@ export default function SpaceCanvas3D({
         <OrbitControls
           ref={controlsRef}
           makeDefault
-          enabled={!draggingId}
+          enabled={!draggingId && !draggingNode}
           enableRotate={viewMode === '3d' && !isDrawMode}
           maxPolarAngle={Math.PI / 2 - 0.04}
           minDistance={3}
@@ -768,6 +1282,7 @@ export default function SpaceCanvas3D({
         />
 
         {/* Subtle Architectural Reference Grid */}
+        {showGrid && (
         <Grid
           position={[0, 0.008, 0]}
           args={[gridSize, gridSize]}
@@ -780,12 +1295,14 @@ export default function SpaceCanvas3D({
           fadeDistance={Math.max(width, depth) * 2.5}
           fadeStrength={1}
         />
+        )}
 
         {/* Invisible interaction plane for floor clicks, drawing, and dragging furniture */}
         <mesh
           rotation={[-Math.PI / 2, 0, 0]}
           position={[0, 0.01, 0]}
           onClick={handlePlaneClick}
+          onDoubleClick={handlePlaneDoubleClick}
           onPointerMove={handlePlanePointerMove}
           visible={false}
         >
@@ -812,11 +1329,21 @@ export default function SpaceCanvas3D({
             }
             isDrawMode={isDrawMode}
             isDragging={Boolean(draggingId)}
+            draggingNodeIndex={
+              draggingNode?.kind === 'subfloor' && draggingNode.subFloorId === sf.id
+                ? draggingNode.index
+                : null
+            }
             onSelect={(el) => {
               if (justDraggedRef.current) return
               if (onSelectElement) onSelectElement(el)
             }}
-            onDragMove={(x, z, y) => moveDraggedItem(x, z, y)}
+            onNodePointerDown={(subFloorId, idx) => {
+              nodeMovedRef.current = false
+              freezeCamera()
+              setDraggingNode({ kind: 'subfloor', subFloorId, index: idx })
+              document.body.style.cursor = 'grabbing'
+            }}
           />
         ))}
 
@@ -835,7 +1362,30 @@ export default function SpaceCanvas3D({
 
         {/* Active Sub-Floor / Wall Drawing Preview */}
         {isDrawMode && (
-          <DraftDrawOverlay drawMode={drawMode} draftPoints={draftPoints} />
+          <DraftDrawOverlay
+            drawMode={drawMode}
+            draftPoints={draftPoints}
+            hoverPoint={hoverPoint}
+            draggingNodeIndex={
+              draggingNode?.kind === 'draft' ? draggingNode.index : null
+            }
+            onNodePointerDown={(idx) => {
+              nodeMovedRef.current = false
+              freezeCamera()
+              setDraggingNode({ kind: 'draft', index: idx })
+              document.body.style.cursor = 'grabbing'
+            }}
+            onNodeClick={(idx) => {
+              if (
+                drawMode === 'subfloor' &&
+                idx === 0 &&
+                draftPointsRef.current.length >= 3 &&
+                !nodeMovedRef.current
+              ) {
+                applyDrawing(draftPointsRef.current)
+              }
+            }}
+          />
         )}
 
         {/* GLB Furniture Instances */}
@@ -851,15 +1401,61 @@ export default function SpaceCanvas3D({
                 isSelected={selectedItemId === item.instanceId}
                 isDrawMode={isDrawMode}
                 onSelect={onSelectItem}
-                onDragStart={(id) => {
-                  setDraggingId(id)
-                  document.body.style.cursor = 'grabbing'
-                }}
+                onDragStart={startItemDrag}
+                registerGroup={registerGroup}
+                onContextMenu={
+                  onChangeItemSwatch
+                    ? (id, cx, cy) => {
+                        const r = rootRef.current?.getBoundingClientRect()
+                        onSelectItem(id)
+                        setSwatchMenu({ instanceId: id, x: cx - (r?.left || 0) + 6, y: cy - (r?.top || 0) + 6 })
+                      }
+                    : undefined
+                }
               />
             )
           })}
         </Suspense>
+        <CaptureBridge captureRef={captureRef} />
+        <WallsViewController enabled={viewMode === '3d'} />
+        <DropBridge dropRef={dropRef} invalidateRef={invalidateRef} />
       </Canvas>
+
+      <AiRenderModal
+        isOpen={isRenderOpen}
+        onClose={() => setIsRenderOpen(false)}
+        capture={() => captureRef.current?.() || null}
+        scene={() => describeSceneForRender({ project, parentSpace, activeSpace, productsMap, floorMat, subFloors, walls, floorMaterials })}
+      />
     </div>
   )
+}
+
+// Text that tells the render model what is in the picture: the space, every product with its finish, and surfaces.
+function describeSceneForRender({ project, parentSpace, activeSpace, productsMap, floorMat, subFloors, walls, floorMaterials }) {
+  const items = activeSpace?.items || []
+  const counts = new Map()
+  for (const item of items) {
+    const product = productsMap[item.productId]
+    if (!product) continue
+    const label = `${product.name} (${getItemFinishSummary(item, product)})`
+    counts.set(label, (counts.get(label) || 0) + 1)
+  }
+  const products = [...counts].map(([label, n]) => (n > 1 ? `${n}x ${label}` : label))
+  const decks = (subFloors || []).map((sf) => `${sf.name}: ${findFloorMaterial(sf.material, floorMaterials)?.name || sf.material}`)
+  const wallMats = [...new Set((walls || []).map((w) => findWallMaterial(w.material)?.name).filter(Boolean))]
+
+  const summary = [
+    project?.name ? `Project "${project.name}"` : '',
+    activeSpace ? `Space "${activeSpace.name}"${parentSpace ? ` in ${parentSpace.name}` : ''}, ${activeSpace.width} x ${activeSpace.depth} m` : '',
+    items.length ? `${items.length} placed furniture pieces` : '',
+  ].filter(Boolean).join('. ')
+  const materials = [
+    products.length ? `Products & finishes: ${products.join(' | ')}` : '',
+    floorMat?.name ? `Floor: ${floorMat.name}` : '',
+    decks.length ? `Decks / sub-floors: ${decks.join(', ')}` : '',
+    wallMats.length ? `Walls: ${wallMats.join(', ')}` : '',
+  ].filter(Boolean).join(String.fromCharCode(10))
+  const fileName = [project?.name, activeSpace?.name].filter(Boolean).join('-').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
+  return { summary, materials, fileName }
 }

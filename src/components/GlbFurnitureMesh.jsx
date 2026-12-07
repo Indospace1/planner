@@ -3,6 +3,8 @@ import { useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { applySwatchesToScene } from '../utils/materialUtils'
+import { optimizedGlbUrl } from '../services/glbProxy'
+import { useModelUrl } from '../services/modelLoader'
 
 // Cache glTF material index maps and bounding box metrics per loaded gltf.scene
 const sceneMetricsCache = new WeakMap()
@@ -113,6 +115,7 @@ class GlbErrorBoundary extends Component {
 
   render() {
     if (this.state.hasError) {
+      if (this.props.fallback) return this.props.fallback
       const { dimensions, color } = this.props
       const w = dimensions?.width || 1
       const h = dimensions?.height || 0.75
@@ -144,8 +147,10 @@ function LoadingPlaceholder({ dimensions }) {
   )
 }
 
-function LoadedGlbModel({ item, product, isSelected }) {
-  const gltf = useGLTF(product.glbUrl)
+function LoadedGlbModel({ url, item, product, isSelected }) {
+  // Downloaded with progress (loading bar), then handed to the 3D loader as a local object URL.
+  const modelUrl = useModelUrl(url, product.name || product.sku || 'Product')
+  const gltf = useGLTF(modelUrl)
   const invalidate = useThree((state) => state.invalidate)
 
   const materialIndexMap = useMemo(
@@ -213,10 +218,32 @@ export default function GlbFurnitureMesh({
   isDrawMode,
   onSelect,
   onDragStart,
+  onContextMenu,
+  registerGroup,
 }) {
   const groupRef = useRef()
 
+  // The canvas moves this group directly while the product is dragged, then saves the position once.
+  useEffect(() => {
+    if (!registerGroup) return
+    registerGroup(item.instanceId, groupRef.current)
+    return () => registerGroup(item.instanceId, null)
+  }, [registerGroup, item.instanceId])
+
   if (!product?.glbUrl) return null
+
+  // Optimized copy from the /api/glb proxy first; if that fails, the original file; if that fails too, a box.
+  const optimizedUrl = optimizedGlbUrl(product.glbUrl)
+  const model = (url) => (
+    <Suspense fallback={<LoadingPlaceholder dimensions={product.dimensions} />}>
+      <LoadedGlbModel url={url} item={item} product={product} isSelected={isSelected} />
+    </Suspense>
+  )
+  const boxProps = {
+    glbUrl: product.glbUrl,
+    dimensions: product.dimensions,
+    color: item.color || product.defaultColor,
+  }
 
   return (
     <group
@@ -228,35 +255,39 @@ export default function GlbFurnitureMesh({
         e.stopPropagation()
         onSelect(item.instanceId)
       }}
+      onContextMenu={(e) => {
+        // Right-click opens the finish pop-up; a right-drag pans the camera instead.
+        if (isDrawMode || !onContextMenu || e.delta > 4) return
+        e.stopPropagation()
+        e.nativeEvent.preventDefault()
+        onContextMenu(item.instanceId, e.nativeEvent.clientX, e.nativeEvent.clientY)
+      }}
       onPointerDown={(e) => {
-        if (isDrawMode) return
-        if (isSelected && e.button === 0) {
-          e.stopPropagation()
-          onDragStart(item.instanceId)
-        }
+        if (isDrawMode || e.button !== 0) return
+        // Press and drag moves the product straight away, selected or not (like 2d_floorplan).
+        e.stopPropagation()
+        onDragStart(item.instanceId, e.nativeEvent)
       }}
       onPointerOver={(e) => {
         if (isDrawMode) return
         e.stopPropagation()
-        document.body.style.cursor = isSelected ? 'grab' : 'pointer'
+        document.body.style.cursor = 'grab'
       }}
       onPointerOut={() => {
         document.body.style.cursor = isDrawMode ? 'crosshair' : 'auto'
       }}
     >
-      <GlbErrorBoundary
-        glbUrl={product.glbUrl}
-        dimensions={product.dimensions}
-        color={item.color || product.defaultColor}
-      >
-        <Suspense fallback={<LoadingPlaceholder dimensions={product.dimensions} />}>
-          <LoadedGlbModel
-            item={item}
-            product={product}
-            isSelected={isSelected}
-          />
-        </Suspense>
-      </GlbErrorBoundary>
+      {optimizedUrl === product.glbUrl ? (
+        <GlbErrorBoundary {...boxProps}>{model(product.glbUrl)}</GlbErrorBoundary>
+      ) : (
+        <GlbErrorBoundary
+          {...boxProps}
+          glbUrl={optimizedUrl}
+          fallback={<GlbErrorBoundary {...boxProps}>{model(product.glbUrl)}</GlbErrorBoundary>}
+        >
+          {model(optimizedUrl)}
+        </GlbErrorBoundary>
+      )}
     </group>
   )
 }

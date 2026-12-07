@@ -136,14 +136,16 @@ export async function fetchCategoryGroups() {
 
 /**
  * Fetches 3D planner-ready products for a given category slug with pagination:
- * GET https://gopro.indospacegroup.com/api/v-space/categories/<slug>/?limit=10&pagination=1
+ * GET https://gopro.indospacegroup.com/api/v-space/categories/<slug>/?limit=10&pagination=1[&search=]
+ * No slug lists the whole Triconville 3D catalog; search filters by name or SKU on the server.
  */
 export async function fetchProductsByCategory(
   categorySlug,
-  { page = 1, limit = 10 } = {}
+  { page = 1, limit = 10, search = '' } = {}
 ) {
   const safeSlug = String(categorySlug || '').trim()
-  const cacheKey = `${safeSlug}::${page}::${limit}`
+  const q = String(search || '').trim()
+  const cacheKey = `${safeSlug}::${page}::${limit}::${q}`
   if (categoryProductsCache.has(cacheKey)) {
     return categoryProductsCache.get(cacheKey)
   }
@@ -151,7 +153,7 @@ export async function fetchProductsByCategory(
   const base = safeSlug
     ? `${PRODUCTS_3D_URL}${encodeURIComponent(safeSlug)}/`
     : PRODUCTS_3D_URL
-  const url = `${base}?limit=${encodeURIComponent(limit)}&pagination=${encodeURIComponent(page)}`
+  const url = `${base}?limit=${encodeURIComponent(limit)}&pagination=${encodeURIComponent(page)}${q ? `&search=${encodeURIComponent(q)}` : ''}`
 
   const res = await fetch(url, {
     method: 'GET',
