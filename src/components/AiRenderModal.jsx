@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { AlertCircle, Camera, Download, Loader2, Sparkles, X } from 'lucide-react'
+import { AlertCircle, Camera, Download, ImagePlus, Loader2, X } from 'lucide-react'
 import { track } from '../services/analytics'
 import { getAuthHeaders } from '../services/authService'
 
@@ -42,7 +42,7 @@ export default function AiRenderModal({ isOpen, onClose, capture, scene }) {
       setSource(url)
       setError(null)
     } else {
-      setError('Could not capture the 3D view. Switch to 3D View and try again.')
+      setError('Could not capture the 3D view. Switch to 3D and try again.')
     }
     return url
   }
@@ -97,12 +97,15 @@ export default function AiRenderModal({ isOpen, onClose, capture, scene }) {
         }),
       })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(data.error || `Render failed (${res.status})`)
+      if (!res.ok) {
+        console.error('Render failed', res.status, data)
+        throw new Error(data.error || "The render didn't finish. Try again in a moment.")
+      }
       setResult({ url: `data:${data.mimeType || 'image/png'};base64,${data.image}`, model: data.model })
       setView('result')
       track('ai_render', { model: data.model, style, lighting })
     } catch (err) {
-      setError(err.message || 'Render failed.')
+      setError(err.message || "The render didn't finish. Try again in a moment.")
     } finally {
       setBusy(false)
     }
@@ -125,7 +128,7 @@ export default function AiRenderModal({ isOpen, onClose, capture, scene }) {
         <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400">
-              <Sparkles className="h-4 w-4" />
+              <ImagePlus className="h-4 w-4" />
             </div>
             <div>
               <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">AI Render</h2>
@@ -201,7 +204,7 @@ export default function AiRenderModal({ isOpen, onClose, capture, scene }) {
                 disabled={busy}
                 className="flex items-center justify-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 px-4 py-2.5 text-xs font-semibold text-slate-950 transition cursor-pointer disabled:cursor-wait disabled:opacity-60"
               >
-                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
                 {busy ? 'Rendering… (up to a minute)' : result ? 'Render again' : 'Generate AI Render'}
               </button>
               <button

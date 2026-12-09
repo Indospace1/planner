@@ -20,7 +20,7 @@ const GROUPS = [
       [['<', '>'], 'Rotate 45° left / right'],
       [['←', '↑', '→', '↓'], 'Nudge 5 cm (Shift: 50 cm)'],
       [['Del'], 'Delete (also sub-floors and walls)'],
-      [['Right-click'], 'Change finish / swatch'],
+      [['Right-click'], 'Change finish'],
       [['Esc'], 'Deselect'],
     ],
   },
@@ -32,7 +32,7 @@ const GROUPS = [
       [['G'], 'Show or hide the grid'],
       [['H'], 'Walls view: Cutaway, Up, Down, Off'],
       [['W'], 'Draw wall (also L)'],
-      [['Z'], 'Draw sub-floor / deck'],
+      [['Z'], 'Draw sub-floor'],
       [['Enter'], 'Apply the drawing'],
       [['Backspace'], 'Remove the last drawn point'],
       [['Esc'], 'Leave drawing (also V)'],
@@ -79,7 +79,7 @@ export default function ShortcutsDialog({ isOpen, onClose }) {
         <div className="space-y-5 p-5">
           {GROUPS.map((g) => (
             <section key={g.title}>
-              <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">{g.title}</h3>
+              <h3 className="mb-2 text-[11px] font-semibold text-amber-600 dark:text-amber-400">{g.title}</h3>
               <dl className="space-y-1.5">
                 {g.keys.map(([keys, label]) => (
                   <div key={label} className="flex items-center justify-between gap-4">

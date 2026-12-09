@@ -1,11 +1,12 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
-import { LayoutGrid, Maximize2, Package, Sparkles } from 'lucide-react'
+import { LayoutGrid, ImagePlus, Maximize2 } from 'lucide-react'
 import { computePolygonArea } from '../utils/spaceUtils'
 import { findFloorMaterial } from '../utils/surfaceMaterials'
 import { getItemFinishSummary } from '../utils/materialUtils'
 import AiRenderModal from './AiRenderModal'
+import { DrawingOverlayControl, useDrawingOverlay } from './DrawingOverlay'
 import { cycleWallsView, WallsViewButton } from './WallsView'
-import { EDGE_KINDS, isSolidWall, shellBounds, wallCutouts, wallLength } from '../utils/zoneShell'
+import { shellBounds } from '../utils/zoneShell'
 
 const ZonePlan3D = lazy(() => import('./ZonePlan3D'))
 
@@ -55,32 +56,11 @@ function layoutRooms(subSpaces) {
   return placed
 }
 
-// A wall as drawable pieces in drawing meters: solid runs between openings, and the openings themselves.
-function wallPieces(shell, wi) {
-  const w = shell.walls[wi]
-  const len = wallLength(w)
-  if (len < 0.05) return { runs: [], gaps: [] }
-  const ux = (w.b.x - w.a.x) / len, uz = (w.b.y - w.a.y) / len
-  const at = (d) => [w.a.x + ux * d, w.a.y + uz * d]
-  if (!isSolidWall(w)) return { runs: [[at(0), at(len)]], gaps: [], edge: true }
-  const cut = wallCutouts(shell, wi, 10)
-  const runs = []
-  const gaps = []
-  let from = 0
-  for (const k of cut) {
-    if (k.c - k.half > from) runs.push([at(from), at(k.c - k.half)])
-    gaps.push({ type: k.type, a: at(k.c - k.half), b: at(k.c + k.half), width: k.half * 2, ux, uz })
-    from = k.c + k.half
-  }
-  if (from < len) runs.push([at(from), at(len)])
-  return { runs, gaps }
-}
-
 export default function ZoneOverview({ zone, projectName, productsMap = {}, isDark, onSelectSpace, hotkeysEnabled = true }) {
-  const [hoverId, setHoverId] = useState(null)
   const [mode, setMode] = useState('2d') // '2d' | '3d'
   const [isRenderOpen, setIsRenderOpen] = useState(false)
   const captureRef = useRef(null)
+  const [overlay, setOverlay] = useDrawingOverlay(zone?.id)
   const subs = zone?.subSpaces || []
 
   // M switches 2D / 3D, like the room view.
@@ -113,18 +93,12 @@ export default function ZoneOverview({ zone, projectName, productsMap = {}, isDa
     return { x: x0 - PAD, z: z0 - PAD, w: x1 - x0 + PAD * 2, d: z1 - z0 + PAD * 2, spanW: x1 - x0, spanD: z1 - z0, x0, z0, x1, z1 }
   }, [rooms, shell])
 
-  const walls = useMemo(() => (shell ? shell.walls.map((w, wi) => ({ w, ...wallPieces(shell, wi) })) : []), [shell])
-
   const totalArea = subs.reduce((n, s) => n + areaOf(s) * (s.multiplier || 1), 0)
   const totalItems = subs.reduce((n, s) => n + (s.items?.length || 0), 0)
   const arranged = rooms.some((r) => r.auto)
-
-  // Text and strokes are sized in meters, scaled to the plan so labels stay readable at any size.
-  const unit = view ? Math.max(view.w, view.d) / 60 : 1
-  const ink = isDark ? '#e2e8f0' : '#1e293b'
-  const muted = isDark ? '#94a3b8' : '#64748b'
-  const stroke = isDark ? '#cbd5e1' : '#334155'
-  const halo = isDark ? '#0f172a' : '#ffffff'
+  // The original drawing, under the plan; only when every room sits where the drawing put it.
+  const drawing = zone?.underlay?.src && !arranged ? zone.underlay : null
+  const showDrawing = Boolean(drawing && overlay.show)
 
   return (
     <div className="relative flex min-w-0 flex-1 flex-col bg-slate-100 dark:bg-slate-950">
@@ -150,6 +124,13 @@ export default function ZoneOverview({ zone, projectName, productsMap = {}, isDa
           {mode === '3d' && shell && (
             <WallsViewButton className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white" />
           )}
+          {view && drawing && (
+            <DrawingOverlayControl
+              overlay={overlay}
+              onChange={setOverlay}
+              className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px]"
+            />
+          )}
           {view && (
             <button
               type="button"
@@ -158,7 +139,7 @@ export default function ZoneOverview({ zone, projectName, productsMap = {}, isDa
               title={mode === '3d' ? 'Generate a photorealistic render of this view' : 'Switch to 3D to render'}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:border-amber-400 hover:text-amber-700 dark:hover:text-amber-300 transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <Sparkles className="h-3.5 w-3.5" />
+              <ImagePlus className="h-3.5 w-3.5" />
               AI Render
             </button>
           )}
@@ -185,14 +166,14 @@ export default function ZoneOverview({ zone, projectName, productsMap = {}, isDa
       {arranged && (
         <div className="border-b border-amber-200 dark:border-amber-500/25 bg-amber-50 dark:bg-amber-500/10 px-5 py-1.5 text-[11px] text-amber-800 dark:text-amber-200">
           {rooms.every((r) => r.auto)
-            ? 'These spaces have no position in a drawing, so they are arranged side by side, not as built. Re-import the drawing to see them as built.'
-            : 'Spaces added by hand have no position in the drawing, so they are shown to the right of the plan.'}
+            ? "These spaces weren't placed from a floor plan, so they're shown side by side. Import the plan again to see the real layout."
+            : "Spaces you added by hand aren't on the floor plan, so they're shown to its right."}
         </div>
       )}
 
-      <div className={`relative min-h-0 flex-1 ${mode === '3d' ? '' : 'p-4'}`}>
-        {view && mode === '3d' ? (
-          <Suspense fallback={<div className="flex h-full items-center justify-center text-xs text-slate-500 dark:text-slate-400">Loading 3D view…</div>}>
+      <div className="relative min-h-0 flex-1">
+        {view ? (
+          <Suspense fallback={<div className="flex h-full items-center justify-center text-xs text-slate-500 dark:text-slate-400">Loading view…</div>}>
             <ZonePlan3D
               rooms={rooms}
               shell={shell}
@@ -201,130 +182,18 @@ export default function ZoneOverview({ zone, projectName, productsMap = {}, isDa
               isDark={isDark}
               onSelectSpace={onSelectSpace}
               captureRef={captureRef}
+              drawing={showDrawing ? drawing : null}
+              drawingOpacity={overlay.opacity}
+              topView={mode === '2d'}
             />
           </Suspense>
-        ) : !view ? (
+        ) : (
           <div className="flex h-full items-center justify-center text-xs text-slate-500 dark:text-slate-400">
             No spaces in this zone yet. Add one with + in the sidebar.
           </div>
-        ) : (
-          <svg
-            viewBox={`${view.x} ${view.z} ${view.w} ${view.d}`}
-            className="h-full w-full"
-            role="group"
-            aria-label={`Floor plan of ${zone.name} with ${subs.length} spaces`}
-          >
-            {rooms.map(({ space: s, cx, cz }) => {
-              const mat = findFloorMaterial(s.floorMaterial)
-              const pts = outlineOf(s).map(([x, z]) => `${cx + x},${cz + z}`).join(' ')
-              const hot = hoverId === s.id
-              const items = s.items || []
-              const label = Math.min(unit * 1.5, s.width / 7, s.depth / 2.6)
-              return (
-                <g
-                  key={s.id}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`Open ${s.name}, ${Math.round(areaOf(s))} square meters, ${items.length} items`}
-                  className="cursor-pointer outline-none"
-                  onClick={() => onSelectSpace(s.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelectSpace(s.id) }
-                  }}
-                  onMouseEnter={() => setHoverId(s.id)}
-                  onMouseLeave={() => setHoverId(null)}
-                  onFocus={() => setHoverId(s.id)}
-                  onBlur={() => setHoverId(null)}
-                >
-                  <polygon
-                    points={pts}
-                    fill={mat?.color || '#e2e8f0'}
-                    fillOpacity={hot ? 1 : 0.85}
-                    stroke={hot ? '#f59e0b' : stroke}
-                    strokeWidth={hot ? unit * 0.35 : unit * 0.18}
-                    strokeLinejoin="round"
-                  />
-                  {items.map((it) => {
-                    const dims = productsMap[it.productId]?.dimensions || {}
-                    const w = dims.width || 0.8, d = dims.depth || 0.8
-                    const deg = (-(it.rotation || 0) * 180) / Math.PI
-                    return (
-                      <rect
-                        key={it.instanceId}
-                        x={-w / 2}
-                        y={-d / 2}
-                        width={w}
-                        height={d}
-                        rx={Math.min(w, d) * 0.12}
-                        transform={`translate(${cx + (it.x || 0)} ${cz + (it.z || 0)}) rotate(${deg})`}
-                        fill={halo}
-                        fillOpacity={0.85}
-                        stroke={isDark ? '#fbbf24' : '#b45309'}
-                        strokeWidth={unit * 0.12}
-                        pointerEvents="none"
-                      />
-                    )
-                  })}
-                  <g pointerEvents="none" textAnchor="middle" style={{ paintOrder: 'stroke' }}>
-                    <text x={cx} y={cz - label * 0.2} fontSize={label} fontWeight="700" fill={ink} stroke={halo} strokeWidth={label * 0.18}>
-                      {s.name.length > 22 ? `${s.name.slice(0, 21)}…` : s.name}
-                    </text>
-                    <text x={cx} y={cz + label * 1.05} fontSize={label * 0.78} fill={muted} stroke={halo} strokeWidth={label * 0.14}>
-                      {`${Math.round(areaOf(s))} m²${s.multiplier > 1 ? ` · ×${s.multiplier}` : ''}${items.length ? ` · ${items.length} items` : ''}`}
-                    </text>
-                  </g>
-                </g>
-              )
-            })}
-
-            {/* Walls with door swings and windows, drawn over the floors */}
-            <g pointerEvents="none">
-              {walls.map(({ w, runs, gaps, edge }, wi) => (
-                <g key={wi}>
-                  {runs.map(([a, b], ri) => (
-                    <line
-                      key={ri}
-                      x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]}
-                      stroke={edge ? (EDGE_KINDS[w.kind]?.color || muted) : stroke}
-                      strokeWidth={edge ? unit * 0.25 : Math.max(w.thickness || 0.15, unit * 0.3)}
-                      strokeDasharray={edge ? `${unit * 1.2} ${unit * 0.8}` : undefined}
-                      strokeLinecap="square"
-                    />
-                  ))}
-                  {gaps.map((g, gi) => {
-                    if (g.type === 'window') {
-                      const T = (w.thickness || 0.15) / 2, nx = -g.uz * T, nz = g.ux * T
-                      return (
-                        <g key={gi} stroke={stroke} strokeWidth={unit * 0.1}>
-                          <line x1={g.a[0] + nx} y1={g.a[1] + nz} x2={g.b[0] + nx} y2={g.b[1] + nz} />
-                          <line x1={g.a[0] - nx} y1={g.a[1] - nz} x2={g.b[0] - nx} y2={g.b[1] - nz} />
-                          <line x1={g.a[0]} y1={g.a[1]} x2={g.b[0]} y2={g.b[1]} stroke="#38bdf8" strokeWidth={unit * 0.14} />
-                        </g>
-                      )
-                    }
-                    // Door: leaf drawn open at 90 degrees from the hinge (start of the gap), with its swing arc.
-                    const r = g.width, nx = -g.uz, nz = g.ux
-                    const tip = [g.a[0] + nx * r, g.a[1] + nz * r]
-                    return (
-                      <g key={gi} fill="none" stroke={stroke} strokeWidth={unit * 0.1}>
-                        <line x1={g.a[0]} y1={g.a[1]} x2={tip[0]} y2={tip[1]} strokeWidth={unit * 0.16} />
-                        <path d={`M ${tip[0]} ${tip[1]} A ${r} ${r} 0 0 0 ${g.b[0]} ${g.b[1]}`} strokeDasharray={`${unit * 0.4} ${unit * 0.3}`} />
-                      </g>
-                    )
-                  })}
-                </g>
-              ))}
-            </g>
-          </svg>
         )}
       </div>
 
-      {view && mode === '2d' && totalItems > 0 && (
-        <div className="pointer-events-none absolute bottom-5 left-5 flex items-center gap-1.5 rounded-lg bg-white/90 dark:bg-slate-900/90 px-2.5 py-1.5 text-[10px] text-slate-500 dark:text-slate-400 shadow-sm">
-          <Package className="h-3 w-3 text-amber-600 dark:text-amber-400" />
-          Outlined shapes are placed products
-        </div>
-      )}
       <AiRenderModal
         isOpen={isRenderOpen}
         onClose={() => setIsRenderOpen(false)}

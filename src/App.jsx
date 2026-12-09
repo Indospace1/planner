@@ -132,7 +132,8 @@ export default function App() {
         clearStoredAuthToken()
         setAuthToken('')
         setAuthUser(null)
-        setAuthError(err.message || 'Session expired. Please enter a valid token.')
+        console.error(err)
+        setAuthError('Your session has expired. Sign in again.')
       } finally {
         if (!cancelled) setAuthChecking(false)
       }
@@ -322,7 +323,7 @@ export default function App() {
       showPlannerStatus('success', `Saved ${filename}`)
     } catch (err) {
       console.error(err)
-      showPlannerStatus('error', err.message || 'Failed to save planner file')
+      showPlannerStatus('error', "The project couldn't be saved. Try again, or check that your browser allows downloads.")
     }
   }
 
@@ -367,10 +368,7 @@ export default function App() {
       applyLoadedPlannerPayload(rawJson, file.name)
     } catch (err) {
       console.error(err)
-      showPlannerStatus(
-        'error',
-        err.message || 'Invalid planner JSON file'
-      )
+      showPlannerStatus('error', "This file can't be opened. Choose a .json file saved with Save planner.")
     }
   }
 
@@ -387,9 +385,7 @@ export default function App() {
       applyLoadedPlannerPayload(rawJson, 'rio-planner.json')
     } catch (err) {
       console.error(err)
-      setDemoPlannerError(
-        err.message || 'Failed to load Demo Rio Planner file.'
-      )
+      setDemoPlannerError("The demo project couldn't load. Start a new project instead, or try again.")
     } finally {
       setLoadingDemoPlanner(false)
     }
@@ -633,7 +629,8 @@ export default function App() {
       const product = await loadProductForPlanner(prod, authUser?.currency)
       handleAddProductToSpace(product, 1, at)
     } catch (err) {
-      showPlannerStatus('error', err.message || 'Could not add this product')
+      console.error(err)
+      showPlannerStatus('error', err.userFacing ? err.message : "This product couldn't be added. Check your connection and try again.")
     }
   }
 
@@ -708,8 +705,8 @@ export default function App() {
     showPlannerStatus(
       'success',
       space.hasSubSpaces
-        ? `Added ${space.subSpaces.length} spaces from the drawing`
-        : `Added ${space.name} from the drawing`
+        ? `Added ${space.subSpaces.length} spaces from the floor plan`
+        : `Added ${space.name} from the floor plan`
     )
   }
 
@@ -862,7 +859,7 @@ export default function App() {
     const existing = activeSpace.subFloors || []
     const newSubFloor = {
       id: uid('subfloor'),
-      name: `Sub-Floor / Deck ${existing.length + 1}`,
+      name: `Sub-floor ${existing.length + 1}`,
       points,
       material: 'deck-teak',
       elevation: 0.06,
@@ -1086,7 +1083,7 @@ export default function App() {
       <div className="flex h-screen w-screen flex-col items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300">
         <Loader2 className="h-8 w-8 animate-spin text-amber-500" />
         <p className="mt-3 text-xs font-medium">
-          Verifying authorization token...
+          Checking your sign-in…
         </p>
       </div>
     )

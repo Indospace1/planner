@@ -14,7 +14,7 @@ export function variantEntriesOf(product) {
 }
 
 const optionTitle = (key, option) =>
-  option.name?.trim() ? option.name : key === 'option1' ? 'Finish' : 'Secondary Finish'
+  option.name?.trim() ? option.name : key === 'option1' ? 'Finish' : 'Secondary finish'
 
 export default function SwatchPopup({ x, y, item, product, onChange, onReset, onApplyAll, onClose }) {
   const ref = useRef(null)
@@ -131,7 +131,7 @@ export default function SwatchPopup({ x, y, item, product, onChange, onReset, on
               <button
                 type="button"
                 onClick={() => onReset(item.instanceId)}
-                title="Reset to factory finish"
+                title="Reset finish"
                 className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10.5px] font-medium text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-white transition cursor-pointer"
               >
                 <RotateCcw className="h-3 w-3" /> Reset

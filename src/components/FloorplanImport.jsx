@@ -4,6 +4,7 @@ import { loadUnderlay } from '../import/underlay'
 import { analyzePlan, buildPlan } from '../import/ai'
 import { drawingToDirectSpace, drawingToSpaces } from '../import/drawingToSpaces'
 import { computePolygonArea } from '../utils/spaceUtils'
+import { compactDrawing } from './DrawingOverlay'
 
 // Import Floorplan panel (inside Add Space): a plan image or PDF is read by AI (two passes, server/analyze.js),
 // scaled from its printed dimensions, and turned into spaces. layout says how, and must be chosen before analysis:
@@ -38,9 +39,8 @@ export default function FloorplanImport({ layout, zoneName, onFileName, onSugges
 
   // One reading of the plan -> spaces, in the chosen layout.
   const convert = (r, how) => {
-    const converted = how === 'direct'
-      ? drawingToDirectSpace(r.plan, { name: zoneName || planName(r.analysis, []) })
-      : drawingToSpaces(r.plan, { name: zoneName || planName(r.analysis, []) })
+    const opts = { name: zoneName || planName(r.analysis, []), underlay: r.drawing }
+    const converted = how === 'direct' ? drawingToDirectSpace(r.plan, opts) : drawingToSpaces(r.plan, opts)
     if (converted.error) throw new Error(converted.error)
     const leaves = how === 'direct' ? (converted.areas || []).map((n) => ({ name: n })) : converted.space.subSpaces
     onSuggestName?.(planName(r.analysis, leaves))
@@ -86,13 +86,21 @@ export default function FloorplanImport({ layout, zoneName, onFileName, onSugges
     try {
       const { analysis, sentWidth, reviewError } = await analyzePlan(drawing.canvas, setProgress)
       setProgress('Building spaces…')
-      const built = buildPlan(analysis, sentWidth, { canvas: drawing.canvas, x: 0, y: 0, mpp: 1 })
+      const underlay = { canvas: drawing.canvas, x: 0, y: 0, mpp: 1 }
+      const built = buildPlan(analysis, sentWidth, underlay)
       if (built.error) throw new Error(built.error)
-      const r = { analysis, plan: built.plan, scale: built.report.filter((line) => /^Scale/.test(line)), reviewError }
+      // buildPlan sets underlay.mpp (meters per drawing pixel): the drawing's real size, kept to show under the plan.
+      const r = {
+        analysis,
+        plan: built.plan,
+        scale: built.report.filter((line) => /^Scale/.test(line)),
+        reviewError,
+        drawing: { src: compactDrawing(drawing.canvas), w: drawing.canvas.width * underlay.mpp, h: drawing.canvas.height * underlay.mpp },
+      }
       convert(r, layout)
       setReading(r)
     } catch (err) {
-      setError(err.message || 'Analysis failed.')
+      setError(err.message || "The floor plan couldn't be read. Try a clearer image, or a PNG instead of a PDF.")
     } finally {
       setBusy(false)
       setProgress('')

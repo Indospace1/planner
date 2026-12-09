@@ -124,7 +124,7 @@ export default function InspectorPanel({
   }, [activeProduct])
 
   const [surfaceTab, setSurfaceTab] = useState('floor')
-  // Composed Products tab: 'placed' (what is in the space) or 'library' (Triconville catalog, like 2d_floorplan).
+  // Products tab: 'placed' (what is in the space) or 'library' (Triconville catalog, like 2d_floorplan).
   // Until the user picks one, an empty space opens on the library.
   const [productTab, setProductTab] = useState(null)
 
@@ -185,15 +185,15 @@ export default function InspectorPanel({
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" />
                     <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 truncate">
-                      Product Selected
+                      Selected product
                     </span>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
                       onClick={() => onDeleteItem(activeItem.instanceId)}
-                      title="Delete item"
-                      aria-label="Delete item"
+                      title="Delete product"
+                      aria-label="Delete product"
                       className="inline-flex h-6 w-6 items-center justify-center rounded-lg border border-rose-200 dark:border-rose-500/35 bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 text-rose-600 dark:text-rose-300 transition cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -226,7 +226,7 @@ export default function InspectorPanel({
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1.5">
-                        <div className="inline-flex items-center gap-1 rounded bg-amber-50 dark:bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30">
+                        <div className="inline-flex items-center gap-1 rounded bg-amber-50 dark:bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30">
                           <Box className="h-2.5 w-2.5" />
                           {activeProduct.sku}
                         </div>
@@ -279,8 +279,8 @@ export default function InspectorPanel({
                     <button
                       type="button"
                       onClick={() => onDuplicateItem(activeItem.instanceId)}
-                      title="Duplicate item"
-                      aria-label="Duplicate item"
+                      title="Duplicate product"
+                      aria-label="Duplicate product"
                       className="inline-flex h-7 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition cursor-pointer"
                     >
                       <Copy className="h-3.5 w-3.5" />
@@ -299,18 +299,18 @@ export default function InspectorPanel({
                   <div className="flex items-center justify-between gap-2">
                     <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
                       <Palette className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-                      3D Material Swatches
+                      Finishes
                     </span>
                     {!activeProduct.isConfiguratorLoaded ? (
                       <span className="inline-flex items-center gap-1 text-[10px] text-amber-600 dark:text-amber-400">
                         <Loader2 className="h-3 w-3 animate-spin" />
-                        Syncing...
+                        Loading…
                       </span>
                     ) : variantEntries.length > 0 && onResetItemSwatches ? (
                       <button
                         type="button"
                         onClick={() => onResetItemSwatches(activeItem.instanceId)}
-                        title="Reset swatches to factory defaults"
+                        title="Reset finish"
                         className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-slate-200 transition cursor-pointer"
                       >
                         <RotateCcw className="h-2.5 w-2.5" />
@@ -329,7 +329,7 @@ export default function InspectorPanel({
                             ? option.name
                             : key === 'option1'
                               ? 'Finish'
-                              : 'Secondary Finish'
+                              : 'Secondary finish'
 
                         return (
                           <div key={key} className="space-y-1">
@@ -337,7 +337,7 @@ export default function InspectorPanel({
                               <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
                                 {optionTitle}
                               </span>
-                              <span className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                              <span className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:text-slate-400">
                                 {option.isTexture ? 'Texture' : 'Color'} · idx {option.texture_idx}
                               </span>
                             </div>
@@ -410,8 +410,8 @@ export default function InspectorPanel({
                   ) : (
                     <div className="rounded-lg border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 px-3 py-2 text-[11px] text-slate-500 dark:text-slate-400">
                       {activeProduct.isConfiguratorLoaded
-                        ? 'Standard factory 3D finish (no configurable swatch variants for this SKU).'
-                        : 'Loading swatch options from 3D Configurator API...'}
+                        ? 'This product has one standard finish.'
+                        : 'Loading finishes…'}
                     </div>
                   )}
                 </div>
@@ -434,12 +434,12 @@ export default function InspectorPanel({
             ? Math.round(computePolygonArea(activeSpace.floorPolygon))
             : activeSpace.width * activeSpace.depth
           return (
-            <div className="overflow-hidden rounded-2xl border border-amber-300/90 dark:border-amber-500/40 bg-gradient-to-br from-amber-50/95 via-amber-50/35 to-white dark:from-amber-500/15 dark:via-slate-900 dark:to-slate-950 shadow-xs">
+            <div className="overflow-hidden rounded-2xl border border-amber-300/90 dark:border-amber-500/40 bg-amber-50/60 dark:bg-amber-500/10 shadow-xs">
               {/* Highlighted Status Strip */}
               <div className="flex items-center justify-between gap-2 border-b border-amber-200/70 dark:border-amber-500/20 bg-amber-100/60 dark:bg-amber-500/10 px-3 py-1.5">
                 <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500 shadow-[0_0_6px_rgba(245,158,11,0.75)]" />
-                  Selected Space
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                  Selected space
                 </span>
                 {activeSpace.multiplier > 1 ? (
                   <span className="rounded-md bg-amber-500/15 dark:bg-amber-500/25 border border-amber-400/60 dark:border-amber-500/40 px-1.5 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-200">
@@ -489,7 +489,7 @@ export default function InspectorPanel({
                   </span>
                   {activeSpace.floorPolygon && (
                     <span className="inline-flex items-center rounded-md bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 px-2 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
-                      Custom Floor
+                      Custom floor
                     </span>
                   )}
                 </div>
@@ -500,7 +500,7 @@ export default function InspectorPanel({
 
         <div className="grid grid-cols-3 gap-2">
           <label className="block">
-            <span className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">
               Width (m)
             </span>
             <input
@@ -517,7 +517,7 @@ export default function InspectorPanel({
             />
           </label>
           <label className="block">
-            <span className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">
               Depth (m)
             </span>
             <input
@@ -534,7 +534,7 @@ export default function InspectorPanel({
             />
           </label>
           <label className="block">
-            <span className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">
               Units (×)
             </span>
             <input
@@ -555,12 +555,12 @@ export default function InspectorPanel({
         {/* Surface Material Tabs: Floor | Wall */}
         <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
               {selectedSubFloor
-                ? 'Sub-Floor / Deck Material'
+                ? 'Sub-floor finish'
                 : selectedWall
-                  ? 'Drawn Wall Material'
-                  : 'Surface Material'}
+                  ? 'Wall finish'
+                  : 'Floor finish'}
             </span>
           </div>
 
@@ -610,7 +610,7 @@ export default function InspectorPanel({
               {selectedSubFloor && (
                 <div className="flex items-center justify-between gap-2 pt-1 border-t border-amber-200/70 dark:border-amber-500/20">
                   <span className="text-[10px] font-semibold text-amber-900/80 dark:text-amber-300/90">
-                    Deck Elevation (cm)
+                    Elevation (cm)
                   </span>
                   <input
                     type="number"
@@ -701,7 +701,7 @@ export default function InspectorPanel({
                     : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                Main Floor
+                Main floor
               </button>
               {subFloors.map((sf) => (
                 <button
@@ -804,8 +804,8 @@ export default function InspectorPanel({
                 {!selectedWall && (
                   <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-900/60 px-2.5 py-2 text-[11px] text-slate-500 dark:text-slate-400">
                     {walls.length === 0
-                      ? 'Click Draw Wall on the canvas first, then select a wall to apply a texture.'
-                      : 'Select a drawn wall above or click one in the 3D canvas to apply a texture.'}
+                      ? 'Click Draw wall on the canvas first, then select a wall to apply a finish.'
+                      : 'Select a wall above, or click one in the view, to apply a finish.'}
                   </div>
                 )}
                 {WALL_MATERIAL_GROUPS.map((group) => (
@@ -835,13 +835,13 @@ export default function InspectorPanel({
         </div>
       </div>
 
-      {/* Composed Products in Active Space */}
+      {/* Products in the active space */}
       <div className="flex flex-1 min-h-0 flex-col overflow-hidden">
         <div className="shrink-0 px-4 pt-4 pb-3">
           <div className="flex items-center justify-between">
             <div>
               <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                Composed Products
+                Products in this space
               </div>
               <div className="text-[11px] text-slate-500 dark:text-slate-400">
                 {activeSpace.items?.length || 0} pcs per unit

@@ -44,10 +44,10 @@ signed-in user.
   progress.
 - Drag a product to move it (it keeps the point you grabbed; Esc cancels). Rotate, nudge, duplicate and
   delete with the keyboard.
-- **Right-click a product** to change its finish (swatches), apply it to all of that product in the space,
+- **Right-click a product** to change its finish, apply it to all of that product in the space,
   or reset it.
 
-**Import Floorplan** (Add Space → Import Floorplan)
+**Import floor plan** (Add space → Import floor plan)
 1. Choose how to add the plan: **Break into sub-spaces** (a zone with one space per room and outdoor area)
    or **One direct space** (the whole plan as one space with its walls).
 2. Upload a PNG, JPG or PDF and click **Analyze with AI**. Gemini reads walls, rooms, doors, windows,
@@ -92,7 +92,7 @@ by git.
 
 | Variable | Purpose |
 | --- | --- |
-| `GEMINI_API_KEY` | Google Gemini key for Import Floorplan and AI Render (required for those features) |
+| `GEMINI_API_KEY` | Google Gemini key for Import floor plan and AI Render (required for those features) |
 | `GEMINI_MODEL` | Overrides the floor plan analysis model |
 | `GEMINI_RENDER_MODEL` | Overrides the default AI Render model |
 | `GEMINI_REFERER` | Referer header, if your key is restricted to a website |
@@ -135,7 +135,7 @@ src/
     ProductLibrary.jsx    Triconville catalog inside the panel (search, chips, cards, drag to place)
     SwatchPopup.jsx       Right-click finish picker
     WallsView.jsx         Walls view setting, button and cutaway logic
-    CreateSpaceModal.jsx  Add Space, including Import Floorplan (FloorplanImport.jsx)
+    CreateSpaceModal.jsx  Add space, including Import floor plan (FloorplanImport.jsx)
     AiRenderModal.jsx     AI Render dialog; CaptureBridge.jsx takes the 3D snapshot
     GlbFurnitureMesh.jsx  One placed product (GLB with finishes, or a box while it loads)
   import/                 Floor plan import: AI reading (ai.js), room detection, conversion to spaces
@@ -146,7 +146,7 @@ src/
 
 ## Data model
 
-A planner file (Save / Load Planner in the top bar) is JSON:
+A planner file (Save planner / Load planner in the top bar) is JSON:
 
 - **project**: `{ id, name, client, location, status, spaces[] }`
 - **space**: `{ id, name, hasSubSpaces, ... }`. A direct space holds the fields below itself; a zone holds them

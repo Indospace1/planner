@@ -2,9 +2,9 @@ import React from 'react'
 import {
   AlertCircle,
   Compass,
+  FolderOpen,
   FolderPlus,
   Loader2,
-  Sparkles,
 } from 'lucide-react'
 
 export default function StartupModal({
@@ -39,7 +39,7 @@ export default function StartupModal({
           </div>
           <p className="mt-2.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
             How would you like to start your session? Begin with a blank
-            workspace or load the Demo Rio Planner file.
+            workspace or open the Rio demo project.
           </p>
         </div>
 
@@ -64,7 +64,7 @@ export default function StartupModal({
                 <FolderPlus className="h-5 w-5" />
               </div>
               <div className="mt-3 font-display text-sm font-bold text-slate-900 dark:text-white">
-                New Project
+                New project
               </div>
               <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
                 Start with an empty workspace to create your own project or load
@@ -77,17 +77,17 @@ export default function StartupModal({
               type="button"
               disabled={loadingDemo}
               onClick={onLoadDemoPlanner}
-              className="group flex flex-col items-start rounded-2xl border border-amber-300 dark:border-amber-500/45 bg-gradient-to-br from-amber-50/90 via-white to-white dark:from-amber-500/15 dark:via-slate-900 dark:to-slate-900 hover:border-amber-500 dark:hover:border-amber-400 p-4 text-left transition cursor-pointer shadow-sm disabled:opacity-70"
+              className="group flex flex-col items-start rounded-2xl border border-amber-300 dark:border-amber-500/45 bg-amber-50/60 dark:bg-amber-500/10 hover:border-amber-500 dark:hover:border-amber-400 p-4 text-left transition cursor-pointer shadow-sm disabled:opacity-70"
             >
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500 text-slate-950 shadow-xs">
                 {loadingDemo ? (
                   <Loader2 className="h-5 w-5 animate-spin" />
                 ) : (
-                  <Sparkles className="h-5 w-5" />
+                  <FolderOpen className="h-5 w-5" />
                 )}
               </div>
               <div className="mt-3 font-display text-sm font-bold text-slate-900 dark:text-white">
-                {loadingDemo ? 'Loading Demo...' : 'Demo Rio Planner'}
+                {loadingDemo ? 'Loading demo…' : 'Rio demo project'}
               </div>
               <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
                 Load sample hospitality projects &amp; 3D layouts from{' '}

@@ -47,7 +47,7 @@ export default function EditProjectModal({ project, onSaveProject, onClose }) {
             </div>
             <div>
               <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
-                Edit Project Details
+                Edit project details
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 Update project name, client, location, or status
@@ -66,7 +66,7 @@ export default function EditProjectModal({ project, onSaveProject, onClose }) {
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           <label className="block">
             <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-              Project Name *
+              Project name *
             </span>
             <input
               type="text"
@@ -138,7 +138,7 @@ export default function EditProjectModal({ project, onSaveProject, onClose }) {
               type="submit"
               className="rounded-xl bg-amber-500 hover:bg-amber-400 px-5 py-2 text-xs font-semibold text-slate-950 transition cursor-pointer"
             >
-              Save Changes
+              Save changes
             </button>
           </div>
         </form>

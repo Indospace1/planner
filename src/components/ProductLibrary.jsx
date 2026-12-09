@@ -30,7 +30,11 @@ export async function loadProductForPlanner(prod, currency = null) {
       variants: null,
       shadows: { intensity: 1, softness: 1 },
     }
-    if (!product.glbUrl) throw new Error(`No 3D model available for ${prod.sku}`)
+    if (!product.glbUrl) {
+      const err = new Error(`${product.name || prod.sku} has no 3D model yet, so it can't be placed.`)
+      err.userFacing = true
+      throw err
+    }
     return product
   } finally {
     endTask(taskKey)
@@ -83,7 +87,7 @@ export default function ProductLibrary({ currency, onAddProduct }) {
       setMaxPage(res.maxPage)
       setTotal(res.recordCount)
     } catch (err) {
-      if (req === reqRef.current) setError(err.message || 'Could not load products')
+      if (req === reqRef.current) { console.error(err); setError(true) }
     } finally {
       if (req === reqRef.current) setLoading(false)
     }
@@ -112,7 +116,8 @@ export default function ProductLibrary({ currency, onAddProduct }) {
       setAddedSku(prod.sku)
       setTimeout(() => setAddedSku((s) => (s === prod.sku ? null : s)), 1200)
     } catch (err) {
-      setAddError(err.message)
+      console.error(err)
+      setAddError(err.userFacing ? err.message : "This product couldn't be added. Check your connection and try again.")
     } finally {
       setAddingSku(null)
     }
@@ -154,7 +159,7 @@ export default function ProductLibrary({ currency, onAddProduct }) {
         )}
         <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400" aria-live="polite">
           <span>
-            {error ? 'Connection error' : loading && !items.length ? 'Loading 3D models…' : (
+            {error ? "Products couldn't load" : loading && !items.length ? 'Loading 3D models…' : (
               <><span className="font-semibold text-slate-700 dark:text-slate-200">{items.length}</span> of {total} products</>
             )}
           </span>
@@ -171,7 +176,7 @@ export default function ProductLibrary({ currency, onAddProduct }) {
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         {error ? (
           <div className="rounded-xl border border-dashed border-rose-300 dark:border-rose-500/30 p-4 text-center text-[11px] text-rose-600 dark:text-rose-400">
-            Catalog request failed: {error}
+            Products couldn't load. Check your connection, then try again.
             <button type="button" onClick={() => load(slug, q, 1)} className="mt-2 flex w-full items-center justify-center gap-1 rounded-lg bg-amber-500 px-3 py-1.5 font-semibold text-slate-950 hover:bg-amber-400 cursor-pointer">
               <RefreshCw className="h-3 w-3" /> Retry
             </button>

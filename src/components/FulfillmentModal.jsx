@@ -28,6 +28,14 @@ export default function FulfillmentModal({
     setSentSpaceIds({})
   }, [project?.id])
 
+  // Esc closes the dialog, like the other dialogs.
+  useEffect(() => {
+    if (!isOpen) return undefined
+    const onKey = (e) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [isOpen, onClose])
+
   if (!isOpen || !project) return null
 
   const spaceGroups = fulfillment.spaceGroups || []
@@ -92,8 +100,8 @@ export default function FulfillmentModal({
               <ClipboardList className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                Project Fulfillment &amp; Wishlist BOQ
+              <div className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                Project fulfillment &amp; wishlist BOQ
               </div>
               <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
                 {project.name}
@@ -114,7 +122,7 @@ export default function FulfillmentModal({
                 }`}
               >
                 <Layers className="h-3.5 w-3.5" />
-                By Space
+                By space
               </button>
               <button
                 type="button"
@@ -143,7 +151,7 @@ export default function FulfillmentModal({
         <div className="grid grid-cols-3 gap-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/40 px-6 py-4">
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-3 shadow-2xs">
             <div className="text-[11px] text-slate-500 dark:text-slate-400">
-              Spaces / Sub-Spaces
+              Spaces / sub-spaces
             </div>
             <div className="mt-1 font-display text-xl font-bold text-slate-900 dark:text-white">
               {fulfillment.spaceCount}
@@ -151,7 +159,7 @@ export default function FulfillmentModal({
           </div>
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-3 shadow-2xs">
             <div className="text-[11px] text-slate-500 dark:text-slate-400">
-              Total Products to Fulfill
+              Total products to fulfill
             </div>
             <div className="mt-1 font-display text-xl font-bold text-amber-600 dark:text-amber-400">
               {fulfillment.totalUnits.toLocaleString()} pcs
@@ -159,7 +167,7 @@ export default function FulfillmentModal({
           </div>
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-3 shadow-2xs">
             <div className="text-[11px] text-slate-500 dark:text-slate-400">
-              Estimated Project Value
+              Estimated project value
             </div>
             <div className="mt-1 font-display text-xl font-bold text-emerald-600 dark:text-emerald-400">
               {formatCurrency(fulfillment.totalValue, currency)}
@@ -171,7 +179,7 @@ export default function FulfillmentModal({
         <div className="flex-1 overflow-y-auto p-6">
           {fulfillment.rows.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 p-10 text-center text-sm text-slate-500 dark:text-slate-400">
-              No furniture products composed in this project yet.
+              No products in this project yet. Open a space and add some from the catalog.
             </div>
           ) : groupMode === 'space' ? (
             <div className="space-y-4">
@@ -225,7 +233,7 @@ export default function FulfillmentModal({
                           {sentSpaceIds[space.spaceId] ? (
                             <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
                               <CheckCircle2 className="h-3.5 w-3.5" />
-                              Quotation Sent
+                              Quotation sent
                             </span>
                           ) : (
                             <button
@@ -234,7 +242,7 @@ export default function FulfillmentModal({
                               className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 dark:border-emerald-500/40 bg-white dark:bg-emerald-500/10 hover:bg-emerald-600 hover:border-emerald-600 hover:text-white dark:hover:bg-emerald-500 dark:hover:text-slate-950 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 transition cursor-pointer shadow-2xs"
                             >
                               <Send className="h-3 w-3" />
-                              Send Quotation
+                              Send quotation
                             </button>
                           )}
                         </>
@@ -244,16 +252,16 @@ export default function FulfillmentModal({
 
                   {space.items.length === 0 ? (
                     <div className="px-4 py-4 text-xs text-slate-400 dark:text-slate-500 italic">
-                      No furniture composed in this space yet.
+                      No products in this space yet.
                     </div>
                   ) : (
                     <table className="w-full text-left text-xs">
-                      <thead className="bg-slate-50/40 dark:bg-slate-950/40 text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-800/70">
+                      <thead className="bg-slate-50/40 dark:bg-slate-950/40 text-[11px] text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-800/70">
                         <tr>
-                          <th className="px-4 py-2">Product &amp; Finish</th>
+                          <th className="px-4 py-2">Product &amp; finish</th>
                           <th className="px-4 py-2 text-right">Allocation</th>
-                          <th className="px-4 py-2 text-right">Total Qty</th>
-                          <th className="px-4 py-2 text-right">Unit Price</th>
+                          <th className="px-4 py-2 text-right">Total qty</th>
+                          <th className="px-4 py-2 text-right">Unit price</th>
                           <th className="px-4 py-2 text-right">Subtotal</th>
                         </tr>
                       </thead>
@@ -315,12 +323,12 @@ export default function FulfillmentModal({
           ) : (
             <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-950/80 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                <thead className="bg-slate-50 dark:bg-slate-950/80 text-[11px] text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                   <tr>
-                    <th className="px-4 py-3">Product &amp; Finish</th>
-                    <th className="px-4 py-3">Space Allocation Breakdown</th>
-                    <th className="px-4 py-3 text-right">Total Qty</th>
-                    <th className="px-4 py-3 text-right">Unit Price</th>
+                    <th className="px-4 py-3">Product &amp; finish</th>
+                    <th className="px-4 py-3">Space allocation breakdown</th>
+                    <th className="px-4 py-3 text-right">Total qty</th>
+                    <th className="px-4 py-3 text-right">Unit price</th>
                     <th className="px-4 py-3 text-right">Subtotal</th>
                   </tr>
                 </thead>
@@ -399,8 +407,7 @@ export default function FulfillmentModal({
             <span className="font-semibold text-slate-800 dark:text-slate-200">
               {user?.fullname || user?.name}
             </span>
-            {user?.company ? ` (${user.company})` : ''} · All `.glb` finish
-            selections are synced live.
+            {user?.company ? ` (${user.company})` : ''} · Finishes match what you chose in each space.
           </div>
 
           <div className="flex items-center gap-2.5">
@@ -409,13 +416,13 @@ export default function FulfillmentModal({
               className="flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" />
-              Export BOQ JSON
+              Export BOQ (.json)
             </button>
 
             {mergedSent ? (
               <div className="flex items-center gap-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/20 border border-emerald-300 dark:border-emerald-500/40 px-4 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                 <CheckCircle2 className="h-4 w-4" />
-                Merged Quotation Sent
+                Merged quotation sent
               </div>
             ) : (
               <button
@@ -425,7 +432,7 @@ export default function FulfillmentModal({
                 className="flex items-center gap-1.5 rounded-xl bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-500 dark:hover:bg-emerald-400 disabled:opacity-50 px-5 py-2 text-xs font-semibold text-white dark:text-slate-950 transition cursor-pointer"
               >
                 <Send className="h-3.5 w-3.5" />
-                Merge &amp; Send Quotation
+                Merge &amp; send quotation
               </button>
             )}
           </div>

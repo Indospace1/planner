@@ -68,7 +68,8 @@ function boxOf(points) {
   return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: x1 - x0, d: y1 - y0 }
 }
 
-export function drawingToSpaces(plan, { name = 'Imported floor plan' } = {}) {
+// underlay: { src, w, h } = the original drawing and its size in meters (its top-left is the plan's origin).
+export function drawingToSpaces(plan, { name = 'Imported floor plan', underlay = null } = {}) {
   const rooms = plan.rooms || []
   const polys = detectRoomPolygons({ walls: plan.walls || [] })
   const used = new Set()
@@ -168,7 +169,14 @@ export function drawingToSpaces(plan, { name = 'Imported floor plan' } = {}) {
     : null
 
   return {
-    space: { id: uid('space'), name, hasSubSpaces: true, subSpaces, ...(shell && { shell }) },
+    space: {
+      id: uid('space'),
+      name,
+      hasSubSpaces: true,
+      subSpaces,
+      ...(shell && { shell }),
+      ...(underlay && { underlay: { src: underlay.src, x: 0, y: 0, w: r2(underlay.w), h: r2(underlay.h) } }),
+    },
     report,
   }
 }
@@ -205,7 +213,7 @@ function wallPieces(w, wi, openings, height) {
   return out
 }
 
-export function drawingToDirectSpace(plan, { name = 'Imported floor plan' } = {}) {
+export function drawingToDirectSpace(plan, { name = 'Imported floor plan', underlay = null } = {}) {
   const walls = plan.walls || []
   const zones = plan.zones || []
   const pts = [
@@ -303,6 +311,8 @@ export function drawingToDirectSpace(plan, { name = 'Imported floor plan' } = {}
       walls: spaceWalls,
       subFloors,
       subSpaces: [],
+      // The drawing, moved so the space's center is the origin like everything else in it.
+      ...(underlay && { underlay: { src: underlay.src, x: r2(-cx), y: r2(-cy), w: r2(underlay.w), h: r2(underlay.h) } }),
     },
     report,
     areas: roomAreas.map((r) => r.name).concat(zones.map((z) => z.name || 'Outdoor area')),

@@ -81,8 +81,8 @@ export default function SpacesSidebar({
         <button
           type="button"
           onClick={onOpenNewProject}
-          title="New Project"
-          aria-label="New Project"
+          title="New project"
+          aria-label="New project"
           className="inline-flex h-9 w-9 items-center justify-center rounded-full text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
         >
           <FolderPlus className="h-[18px] w-[18px]" />
@@ -106,8 +106,8 @@ export default function SpacesSidebar({
           <button
             type="button"
             onClick={() => onOpenAddSpace(null)}
-            title="Add Space"
-            aria-label="Add Space"
+            title="Add space"
+            aria-label="Add space"
             className="inline-flex h-9 w-9 items-center justify-center rounded-full text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-amber-700 dark:hover:text-amber-300 transition cursor-pointer"
           >
             <Plus className="h-[18px] w-[18px]" />
@@ -152,7 +152,7 @@ export default function SpacesSidebar({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                Your Projects
+                Your projects
               </span>
               <span className="rounded-full bg-slate-200 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-400">
                 0
@@ -187,10 +187,10 @@ export default function SpacesSidebar({
             <Building2 className="h-5 w-5" />
           </div>
           <div className="mt-3 text-xs font-bold text-slate-800 dark:text-slate-100">
-            No Projects Yet
+            No projects yet
           </div>
           <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-            Create a new project or load a saved planner JSON file from the top
+            Create a new project, or open a saved project file from the top
             bar.
           </p>
           <button
@@ -198,7 +198,7 @@ export default function SpacesSidebar({
             className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 px-4 py-2 text-xs font-semibold text-slate-950 transition cursor-pointer shadow-xs"
           >
             <FolderPlus className="h-3.5 w-3.5" />
-            Create New Project
+            Create new project
           </button>
         </div>
       </aside>
@@ -212,7 +212,7 @@ export default function SpacesSidebar({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-              Your Projects
+              Your projects
             </span>
             <span className="rounded-full bg-amber-100 dark:bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-500/30">
               {projects.length}
@@ -254,7 +254,7 @@ export default function SpacesSidebar({
             className={`group/proj flex w-full items-center justify-between gap-2.5 rounded-xl border px-3 py-2.5 text-left transition cursor-pointer ${
               dropdownOpen
                 ? 'border-amber-500 bg-amber-50/90 dark:bg-amber-500/15 ring-2 ring-amber-400/40 shadow-md'
-                : 'border-amber-300/90 dark:border-amber-500/45 bg-gradient-to-br from-amber-50/80 via-white to-white dark:from-amber-500/15 dark:via-slate-900 dark:to-slate-900 hover:border-amber-400 dark:hover:border-amber-400/70 shadow-sm'
+                : 'border-amber-300/90 dark:border-amber-500/45 bg-amber-50/60 dark:bg-amber-500/10 hover:border-amber-400 dark:hover:border-amber-400/70 shadow-sm'
             }`}
           >
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -291,7 +291,7 @@ export default function SpacesSidebar({
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-1 rounded-lg bg-amber-100/90 dark:bg-amber-500/20 border border-amber-300/70 dark:border-amber-500/35 px-1.5 py-1 text-amber-800 dark:text-amber-300 group-hover/proj:bg-amber-200/80 dark:group-hover/proj:bg-amber-500/30 transition">
-              <span className="text-[9px] font-bold uppercase tracking-wide">
+              <span className="text-[10px] font-bold">
                 Switch
               </span>
               <ChevronsUpDown className="h-3 w-3" />
@@ -301,8 +301,8 @@ export default function SpacesSidebar({
           {dropdownOpen && (
             <div className="absolute left-0 right-0 mt-1.5 overflow-hidden rounded-2xl border border-amber-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl dark:shadow-2xl">
               <div className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 px-3 py-2 flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Select Project ({projects.length})
+                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                  Select project ({projects.length})
                 </span>
                 <span className="text-[10px] text-slate-400 dark:text-slate-500 truncate max-w-[110px]">
                   {user.name}
@@ -366,7 +366,7 @@ export default function SpacesSidebar({
                   className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 dark:hover:bg-amber-500/25 border border-amber-300/70 dark:border-amber-500/30 px-3 py-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300 transition cursor-pointer"
                 >
                   <FolderPlus className="h-3.5 w-3.5" />
-                  Create New Project
+                  Create new project
                 </button>
               </div>
             </div>
@@ -377,7 +377,7 @@ export default function SpacesSidebar({
       {/* Spaces Section Header */}
       <div className="flex items-center justify-between px-3.5 pt-3 pb-1.5">
         <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-          Project Spaces
+          Project spaces
         </span>
         <button
           onClick={() => onOpenAddSpace(null)}
@@ -400,7 +400,7 @@ export default function SpacesSidebar({
               className="mt-3 inline-flex items-center gap-1 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-400 transition cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
-              Add First Space
+              Add first space
             </button>
           </div>
         )}
@@ -489,7 +489,7 @@ export default function SpacesSidebar({
                   <div className="p-1.5 space-y-1">
                     {space.subSpaces.length === 0 && (
                       <div className="px-3 py-2 text-[11px] text-slate-400 dark:text-slate-500 italic">
-                        No sub-spaces yet
+                        No sub-spaces yet. Add one with +.
                       </div>
                     )}
                     {space.subSpaces.map((sub) => {
@@ -536,7 +536,7 @@ export default function SpacesSidebar({
                                     e.stopPropagation()
                                     onOpenEditSpace(sub)
                                   }}
-                                  title={`Edit ${sub.name} attributes`}
+                                  title={`Edit ${sub.name}`}
                                   aria-label={`Edit ${sub.name}`}
                                   className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded text-slate-400 opacity-0 group-hover/space:opacity-100 focus:opacity-100 hover:bg-amber-200/70 dark:hover:bg-amber-500/25 hover:text-amber-700 dark:hover:text-amber-300 transition cursor-pointer"
                                 >
@@ -608,7 +608,7 @@ export default function SpacesSidebar({
                         e.stopPropagation()
                         onOpenEditSpace(space)
                       }}
-                      title={`Edit ${space.name} attributes`}
+                      title={`Edit ${space.name}`}
                       aria-label={`Edit ${space.name}`}
                       className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded text-slate-400 opacity-0 group-hover/space:opacity-100 focus:opacity-100 hover:bg-amber-200/70 dark:hover:bg-amber-500/25 hover:text-amber-700 dark:hover:text-amber-300 transition cursor-pointer"
                     >
@@ -636,7 +636,7 @@ export default function SpacesSidebar({
 
       {/* Footer Hint */}
       <div className="border-t border-slate-200 dark:border-slate-800/80 p-3 bg-slate-50/80 dark:bg-slate-950/60 text-[11px] text-slate-500">
-        Select any space or sub-space to load its 3D `.glb` composition.
+        Select a space to open it in 3D.
       </div>
     </aside>
   )

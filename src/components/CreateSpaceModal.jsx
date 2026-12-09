@@ -96,8 +96,8 @@ export default function CreateSpaceModal({
             <div>
               <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
                 {isAddingSubSpace
-                  ? `Add Sub-Space to ${parentSpace.name}`
-                  : 'Add New Space to Project'}
+                  ? `Add sub-space to ${parentSpace.name}`
+                  : 'Add new space to project'}
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 Configure floor dimensions, unit count, and surface finish
@@ -118,7 +118,7 @@ export default function CreateSpaceModal({
         <form onSubmit={handleSubmit} className="max-h-[calc(90vh-4.5rem)] overflow-y-auto p-5 space-y-4">
           <label className="block">
             <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-              {isAddingSubSpace ? 'Sub-Space Name *' : 'Space Name *'}
+              {isAddingSubSpace ? 'Sub-space name *' : 'Space name *'}
             </span>
             <input
               type="text"
@@ -161,7 +161,7 @@ export default function CreateSpaceModal({
                 >
                   {importing && <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />}
                 </span>
-                Import Floorplan
+                Import floor plan
               </button>
 
               {importing && (
@@ -224,7 +224,7 @@ export default function CreateSpaceModal({
                     : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
               >
-                <div className="text-xs font-semibold">Direct Floor Space</div>
+                <div className="text-xs font-semibold">Direct floor space</div>
                 <div className="text-[10px] opacity-75">e.g. Private Beach, Terrace</div>
               </button>
               <button
@@ -237,7 +237,7 @@ export default function CreateSpaceModal({
                     : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
               >
-                <div className="text-xs font-semibold">Zone w/ Sub-Spaces</div>
+                <div className="text-xs font-semibold">Zone with sub-spaces</div>
                 <div className="text-[10px] opacity-75">e.g. Ground Floor, Executive Floor</div>
               </button>
             </div>
@@ -246,7 +246,7 @@ export default function CreateSpaceModal({
           {!isAddingSubSpace && hasSubSpaces && !importing && (
             <label className="block">
               <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                First Sub-Space Name
+                First sub-space name
               </span>
               <input
                 type="text"
@@ -305,7 +305,7 @@ export default function CreateSpaceModal({
 
           <div className="space-y-2">
             <span className="text-xs text-slate-700 dark:text-slate-300">
-              Floor Finish
+              Floor finish
             </span>
 
             <div className="max-h-40 overflow-y-auto space-y-2 pr-0.5">
@@ -356,16 +356,16 @@ export default function CreateSpaceModal({
               className="rounded-xl bg-amber-500 hover:bg-amber-400 px-5 py-2 text-xs font-semibold text-slate-950 transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-amber-500"
             >
               {isAddingSubSpace
-                ? 'Add Sub-Space'
+                ? 'Add sub-space'
                 : importing
                   ? importResult
                     ? importResult.space.hasSubSpaces
-                      ? `Add ${importResult.space.subSpaces.length} Spaces`
-                      : 'Add Space from Plan'
+                      ? `Add ${importResult.space.subSpaces.length} spaces`
+                      : 'Add space from plan'
                     : importLayout === 'direct'
-                      ? 'Add Space from Plan'
-                      : 'Add Spaces from Plan'
-                  : 'Add Space'}
+                      ? 'Add space from plan'
+                      : 'Add spaces from plan'
+                  : 'Add space'}
             </button>
           </div>
         </form>

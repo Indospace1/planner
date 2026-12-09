@@ -162,17 +162,17 @@ export default function AuthModal({
           <button
             type="submit"
             disabled={loading || !username.trim() || !password}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 disabled:opacity-50 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-md shadow-amber-500/20 transition cursor-pointer"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-sm transition cursor-pointer"
           >
             {loading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Signing in...
+                Signing in…
               </>
             ) : (
               <>
                 <LogIn className="h-4 w-4" />
-                Sign In
+                Sign in
               </>
             )}
           </button>

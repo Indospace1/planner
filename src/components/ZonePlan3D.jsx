@@ -6,6 +6,7 @@ import GlbFurnitureMesh from './GlbFurnitureMesh'
 import { findFloorMaterial, getSurfaceTexture } from '../utils/surfaceMaterials'
 import { WallsViewController } from './WallsView'
 import CaptureBridge from './CaptureBridge'
+import { DrawingPlane } from './DrawingOverlay'
 import { EDGE_KINDS, isSolidWall, wallCutouts, wallLength } from '../utils/zoneShell'
 
 // 3D view of a whole zone: every room's floor in place, the imported walls with real door and window openings
@@ -177,18 +178,32 @@ function RoomFloor({ room, hot, onHover, onOpen, isDark }) {
   )
 }
 
-function FitCamera({ bounds }) {
-  const { camera, controls } = useThree()
+// 3D: an angled view of the whole plan. Top view (the 2D mode): straight down, high enough that the whole plan
+// fits the window, refitted when the window resizes.
+const FOV = 42
+const TOP_FOV = 8
+function FitCamera({ bounds, topView, height }) {
+  const { camera, controls, size: viewport } = useThree()
+  const aspect = viewport.width / Math.max(1, viewport.height)
   useEffect(() => {
-    const size = Math.max(bounds.w, bounds.d, 6)
-    camera.position.set(size * 0.55, size * 0.85, size * 0.95)
+    // A narrow lens from far away in top view, so walls look flat like a drawn plan instead of looming.
+    camera.fov = topView ? TOP_FOV : FOV
+    camera.updateProjectionMatrix()
+    if (topView) {
+      const t = Math.tan(THREE.MathUtils.degToRad(TOP_FOV) / 2)
+      const dist = Math.max(bounds.d / 2 / t, bounds.w / 2 / (t * aspect), 3) * 1.15 + height
+      camera.position.set(0, dist, 0.001)
+    } else {
+      const size = Math.max(bounds.w, bounds.d, 6)
+      camera.position.set(size * 0.55, size * 0.85, size * 0.95)
+    }
     camera.lookAt(0, 0, 0)
     if (controls) { controls.target.set(0, 0, 0); controls.update() }
-  }, [bounds.w, bounds.d, camera, controls])
+  }, [bounds.w, bounds.d, topView, height, aspect, camera, controls])
   return null
 }
 
-export default function ZonePlan3D({ rooms, shell, bounds, productsMap, isDark, onSelectSpace, captureRef }) {
+export default function ZonePlan3D({ rooms, shell, bounds, productsMap, isDark, onSelectSpace, captureRef, drawing, drawingOpacity = 0.5, topView = false }) {
   const [hoverId, setHoverId] = useState(null)
   const height = shell?.wallHeight || 2.7
   // Center the plan on the origin so the camera orbits around its middle.
@@ -197,16 +212,24 @@ export default function ZonePlan3D({ rooms, shell, bounds, productsMap, isDark, 
   const size = Math.max(bounds.w, bounds.d, 6)
 
   return (
-    <Canvas shadows dpr={[1, 2]} camera={{ fov: 42, near: 0.1, far: 1000, position: [size, size, size] }}>
+    <Canvas shadows dpr={[1, 2]} camera={{ fov: FOV, near: 0.1, far: 1000, position: [size, size, size] }}>
       <color attach="background" args={[isDark ? '#0b1120' : '#eef2f6']} />
       <ambientLight intensity={isDark ? 0.6 : 0.8} />
       <hemisphereLight args={[isDark ? '#f8fafc' : '#ffffff', isDark ? '#1e293b' : '#cbd5e1', isDark ? 0.45 : 0.6]} />
       <directionalLight position={[size * 0.6, size * 1.1, size * 0.4]} intensity={isDark ? 1.1 : 1.0} castShadow shadow-mapSize={[2048, 2048]}>
         <orthographicCamera attach="shadow-camera" args={[-size, size, size, -size, 0.1, size * 4]} />
       </directionalLight>
-      <OrbitControls makeDefault maxPolarAngle={Math.PI / 2 - 0.04} minDistance={2} maxDistance={size * 3} />
-      <FitCamera bounds={bounds} />
-      <WallsViewController />
+      {/* Top view is fixed: no orbit, no panning; the wheel still zooms in and out. */}
+      <OrbitControls
+        makeDefault
+        enableRotate={!topView}
+        enablePan={!topView}
+        maxPolarAngle={Math.PI / 2 - 0.04}
+        minDistance={2}
+        maxDistance={topView ? size * 12 : size * 3}
+      />
+      <FitCamera bounds={bounds} topView={topView} height={height} />
+      <WallsViewController enabled={!topView} />
       {captureRef && <CaptureBridge captureRef={captureRef} />}
 
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} receiveShadow>
@@ -218,6 +241,7 @@ export default function ZonePlan3D({ rooms, shell, bounds, productsMap, isDark, 
         {rooms.map((r) => (
           <RoomFloor key={r.space.id} room={r} hot={hoverId === r.space.id} onHover={setHoverId} onOpen={onSelectSpace} isDark={isDark} />
         ))}
+        {drawing && <DrawingPlane underlay={drawing} opacity={drawingOpacity} />}
         {shell?.walls?.length > 0 && <Walls shell={shell} height={height} />}
         {rooms.map(({ space: s, cx, cz }) => (
           <group key={`items-${s.id}`} position={[cx, 0, cz]}>

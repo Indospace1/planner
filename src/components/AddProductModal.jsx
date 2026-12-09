@@ -68,7 +68,8 @@ export default function AddProductModal({
       setCategories(catList)
     } catch (err) {
       console.error(err)
-      setCategoryError(err.message || 'Failed to load categories')
+      console.error(err)
+      setCategoryError("Categories couldn't load. Check your connection, then try again.")
     } finally {
       setLoadingCategories(false)
     }
@@ -120,7 +121,8 @@ export default function AddProductModal({
         if (reqId !== requestIdRef.current) return
         console.error(err)
         if (!append) {
-          setProductsError(err.message || 'Failed to load 3D products')
+          console.error(err)
+          setProductsError("Products couldn't load. Check your connection, then try again.")
           setCategoryProducts([])
           setPageNow(0)
           setMaxPage(1)
@@ -228,7 +230,9 @@ export default function AddProductModal({
       }
 
       if (!productToInsert.glbUrl) {
-        throw new Error(`No 3D GLB file available for ${prod.sku}`)
+        const e = new Error(`${productToInsert.name || prod.sku} has no 3D model yet, so it can't be placed.`)
+        e.userFacing = true
+        throw e
       }
 
       onAddProduct(productToInsert, qty)
@@ -238,7 +242,7 @@ export default function AddProductModal({
       }, 1000)
     } catch (err) {
       console.error(err)
-      setAddError(`Failed to load 3D configurator for ${prod.sku}: ${err.message}`)
+      setAddError(err.userFacing ? err.message : "This product couldn't be added. Check your connection and try again.")
     } finally {
       endTask(taskKey)
       setAddingSku(null)
@@ -251,11 +255,11 @@ export default function AddProductModal({
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-6 py-3.5">
           <div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-              Live 3D GLB Catalog API
+            <div className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+              Triconville 3D catalog
             </div>
             <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
-              Add Product to {activeSpaceName}
+              Add product to {activeSpaceName}
             </h2>
           </div>
           <button
@@ -271,7 +275,7 @@ export default function AddProductModal({
           {loadingCategories ? (
             <div className="flex items-center gap-2 py-3 text-xs text-slate-500 dark:text-slate-400">
               <Loader2 className="h-4 w-4 animate-spin text-amber-500" />
-              Loading furniture categories...
+              Loading furniture categories…
             </div>
           ) : categoryError ? (
             <div className="flex items-center justify-between gap-2 py-2 text-xs text-rose-600 dark:text-rose-400">
@@ -376,12 +380,12 @@ export default function AddProductModal({
         {/* Selected Category & Search Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-6 py-2.5">
           <div className="flex items-center gap-2">
-            <span className="rounded-lg bg-amber-100 dark:bg-amber-500/15 border border-amber-300/70 dark:border-amber-500/30 px-2.5 py-1 text-xs font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">
+            <span className="rounded-lg bg-amber-100 dark:bg-amber-500/15 border border-amber-300/70 dark:border-amber-500/30 px-2.5 py-1 text-xs font-bold text-amber-800 dark:text-amber-300">
               {selectedCategoryName}
             </span>
             <span className="text-xs text-slate-500 dark:text-slate-400">
               {loadingProducts
-                ? 'Fetching...'
+                ? 'Fetching…'
                 : `${filteredProducts.length} loaded · ${recordCount} total 3D items`}
             </span>
           </div>
@@ -390,7 +394,7 @@ export default function AddProductModal({
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
             <input
               type="text"
-              placeholder={`Filter loaded ${selectedCategoryName} by name or SKU...`}
+              placeholder={`Filter loaded ${selectedCategoryName} by name or SKU…`}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 pl-9 pr-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-amber-500 focus:outline-none"
@@ -415,7 +419,7 @@ export default function AddProductModal({
             <div className="flex flex-col items-center justify-center py-16 text-slate-500 dark:text-slate-400">
               <Loader2 className="h-8 w-8 animate-spin text-amber-500" />
               <p className="mt-3 text-xs font-medium">
-                Loading 3D GLB catalog for {selectedCategoryName}...
+                Loading 3D products in {selectedCategoryName}…
               </p>
             </div>
           ) : productsError ? (
@@ -436,7 +440,7 @@ export default function AddProductModal({
                 className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-amber-400 transition cursor-pointer"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
-                Retry Loading Products
+                Retry
               </button>
             </div>
           ) : filteredProducts.length === 0 ? (
@@ -555,7 +559,7 @@ export default function AddProductModal({
                   <span className="inline-flex items-center gap-2 font-medium">
                     <Loader2 className="h-4 w-4 animate-spin text-amber-500" />
                     Loading next {PAGE_LIMIT} products (page {pageNow + 1} of{' '}
-                    {maxPage})...
+                    {maxPage})…
                   </span>
                 ) : hasMore ? (
                   <button

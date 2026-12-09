@@ -60,7 +60,7 @@ export default function EditSpaceModal({
             </div>
             <div>
               <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
-                {isGroup ? 'Edit Space Group' : 'Edit Space Attributes'}
+                {isGroup ? 'Edit space group' : 'Edit space'}
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 {isGroup
@@ -81,7 +81,7 @@ export default function EditSpaceModal({
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           <label className="block">
             <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-              {isGroup ? 'Group Name *' : 'Space Name *'}
+              {isGroup ? 'Group name *' : 'Space name *'}
             </span>
             <input
               type="text"
@@ -140,7 +140,7 @@ export default function EditSpaceModal({
 
               <div className="space-y-2">
                 <span className="text-xs text-slate-700 dark:text-slate-300">
-                  Floor Finish
+                  Floor finish
                 </span>
 
                 <div className="max-h-40 overflow-y-auto space-y-2 pr-0.5">
@@ -188,7 +188,7 @@ export default function EditSpaceModal({
               type="submit"
               className="rounded-xl bg-amber-500 hover:bg-amber-400 px-5 py-2 text-xs font-semibold text-slate-950 transition cursor-pointer"
             >
-              Save Changes
+              Save changes
             </button>
           </div>
         </form>
