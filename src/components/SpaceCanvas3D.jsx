@@ -10,12 +10,14 @@ import {
   PenTool,
   Plus,
   ImagePlus,
+  MousePointerClick,
   Undo2,
   X,
 } from 'lucide-react'
 import GlbFurnitureMesh from './GlbFurnitureMesh'
 import { PRODUCT_DRAG_TYPE } from './ProductLibrary'
-import SwatchPopup from './SwatchPopup'
+import SwatchPopup, { variantEntriesOf } from './SwatchPopup'
+import SelectedProductCard from './SelectedProductCard'
 import { cycleWallsView, WallsViewButton, WallsViewController } from './WallsView'
 import AiRenderModal from './AiRenderModal'
 import CaptureBridge from './CaptureBridge'
@@ -608,6 +610,7 @@ export default function SpaceCanvas3D({
   onSelectItem,
   onSelectElement,
   onMoveItem,
+  onRotateItem,
   onAddSubFloor,
   onUpdateSubFloor,
   onAddWall,
@@ -667,6 +670,9 @@ export default function SpaceCanvas3D({
   const [dropHover, setDropHover] = useState(false)
   const [swatchMenu, setSwatchMenu] = useState(null) // { instanceId, x, y } in container pixels
   const rootRef = useRef(null)
+  const finishHintRef = useRef(null) // "Right-click to change material finish", next to the pointer over a product
+  const finishHintTimer = useRef(0)
+  const rotateLabelRef = useRef(null) // angle readout next to the pointer while rotating from the ring
   const [isRenderOpen, setIsRenderOpen] = useState(false)
   const isDrawMode = Boolean(drawMode)
 
@@ -723,6 +729,8 @@ export default function SpaceCanvas3D({
   // A room shares show / opacity with its zone's full floor plan.
   const drawing = underlayFor(activeSpace, parentSpace)
   const [overlay, setOverlay] = useDrawingOverlay(activeSpace?.underlay ? activeSpace.id : parentSpace?.id)
+
+  useEffect(() => () => clearTimeout(finishHintTimer.current), [])
 
   if (!activeSpace) {
     return (
@@ -956,6 +964,84 @@ export default function SpaceCanvas3D({
     document.body.style.cursor = 'grabbing'
   }
 
+  // Rotate drag from the selection ring (like 2d_floorplan's rotate handle): the product turns by the angle the
+  // pointer sweeps around its center on the floor, snapped to 15° (hold Shift for 1°). It turns directly in the
+  // scene while dragging and is saved once on release, as one undo step. Esc cancels.
+  const startItemRotate = (id, ev) => {
+    const item = items.find((it) => it.instanceId === id)
+    const obj = itemGroupsRef.current.get(id)
+    const hit = ev && dropRef.current?.(ev.clientX, ev.clientY)
+    if (!item || !obj || !hit || !onRotateItem) return
+    freezeCamera()
+    if (selectedItemId !== id) onSelectItem(id)
+    const cx = obj.position.x
+    const cz = obj.position.z
+    const angleAt = (p) => Math.atan2(p.x - cx, p.z - cz)
+    const orig = item.rotation || 0
+    const d = { start: angleAt(hit), rot: orig, moved: false, raf: 0, last: null, sx: ev.clientX, sy: ev.clientY }
+    const label = rotateLabelRef.current
+    const apply = () => {
+      d.raf = 0
+      const e = d.last
+      const p = e && dropRef.current?.(e.clientX, e.clientY)
+      if (!p) return
+      const step = ((e.shiftKey ? 1 : 15) * Math.PI) / 180
+      d.rot = Math.round((orig + angleAt(p) - d.start) / step) * step
+      obj.rotation.y = d.rot
+      invalidateRef.current?.()
+      if (label) {
+        const r = rootRef.current?.getBoundingClientRect()
+        const deg = Math.round((Math.atan2(Math.sin(d.rot), Math.cos(d.rot)) * 180) / Math.PI)
+        label.textContent = `${deg}°`
+        label.style.left = `${e.clientX - (r?.left || 0) + 16}px`
+        label.style.top = `${e.clientY - (r?.top || 0) + 16}px`
+        label.style.display = 'block'
+      }
+    }
+    const onMove = (e) => {
+      if (!d.moved) {
+        if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 3) return
+        d.moved = true
+        justDraggedRef.current = true
+      }
+      d.last = { clientX: e.clientX, clientY: e.clientY, shiftKey: e.shiftKey }
+      if (!d.raf) d.raf = requestAnimationFrame(apply)
+    }
+    const finish = (commit) => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onCancel)
+      window.removeEventListener('keydown', onKey, true)
+      if (d.raf) { cancelAnimationFrame(d.raf); apply() }
+      itemDragRef.current = null
+      if (label) label.style.display = 'none'
+      if (d.moved && commit) {
+        const norm = Math.atan2(Math.sin(d.rot), Math.cos(d.rot))
+        onRotateItem(id, { rotation: Number(norm.toFixed(4)) })
+      } else if (d.moved) {
+        obj.rotation.y = orig
+        invalidateRef.current?.()
+      }
+      setDraggingId(null)
+      document.body.style.cursor = 'auto'
+      window.setTimeout(() => { justDraggedRef.current = false }, 0)
+    }
+    const onUp = () => finish(true)
+    const onCancel = () => finish(false)
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      e.preventDefault()
+      finish(false)
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onCancel)
+    window.addEventListener('keydown', onKey, true)
+    itemDragRef.current = { cancel: onCancel }
+    setDraggingId(id)
+  }
+
   const handlePlanePointerMove = (e) => {
     if (draggingNode) {
       e.stopPropagation()
@@ -1007,7 +1093,34 @@ export default function SpaceCanvas3D({
     ((drawMode === 'subfloor' && draftPoints.length >= 3) ||
       (drawMode === 'wall' && draftPoints.length >= 2))
 
+  // Finish hint: shown after a short pause over a product that has finishes to pick, hidden on leave,
+  // press, right-click and while dragging or drawing.
+  const hideFinishHint = () => {
+    clearTimeout(finishHintTimer.current)
+    if (finishHintRef.current) finishHintRef.current.style.display = 'none'
+  }
+  const handleItemHover = (id) => {
+    hideFinishHint()
+    if (!id || !onChangeItemSwatch || isDrawMode || draggingId || swatchMenu) return
+    const it = items.find((i) => i.instanceId === id)
+    if (!variantEntriesOf(it && productsMap[it.productId]).length) return
+    finishHintTimer.current = setTimeout(() => {
+      if (finishHintRef.current && !itemDragRef.current) finishHintRef.current.style.display = 'flex'
+    }, 350)
+  }
+  const moveFinishHint = (e) => {
+    const el = finishHintRef.current
+    const r = rootRef.current?.getBoundingClientRect()
+    if (!el || !r) return
+    const x = e.clientX - r.left
+    const y = e.clientY - r.top
+    const w = el.offsetWidth || 230
+    el.style.left = `${x + 14 + w > r.width - 8 ? x - w - 10 : x + 14}px`
+    el.style.top = `${Math.min(y + 18, r.height - 34)}px`
+  }
+
   const handleContainerPointerMove = (e) => {
+    moveFinishHint(e)
     if (!isDrawMode) return
     const rect = e.currentTarget.getBoundingClientRect()
     setCursorPos({
@@ -1021,6 +1134,8 @@ export default function SpaceCanvas3D({
       className="relative isolate flex-1 bg-slate-100 dark:bg-gradient-to-b dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 overflow-hidden transition-colors"
       ref={rootRef}
       onPointerUp={handlePointerUp}
+      onPointerDownCapture={hideFinishHint}
+      onContextMenuCapture={hideFinishHint}
       // The browser menu never opens over the plan; right-click on a product opens the finish pop-up.
       onContextMenu={(e) => e.preventDefault()}
       // Products dragged from the inspector's library land where they are dropped on the floor.
@@ -1045,7 +1160,7 @@ export default function SpaceCanvas3D({
         try { onDropProduct(JSON.parse(raw), at) } catch { /* not a product */ }
       }}
       onPointerMove={handleContainerPointerMove}
-      onPointerLeave={() => setCursorPos(null)}
+      onPointerLeave={() => { setCursorPos(null); hideFinishHint() }}
     >
       {/* Cursor Tooltip when ready to finish drawing */}
       {showFinishTooltip && (
@@ -1254,6 +1369,30 @@ export default function SpaceCanvas3D({
         </div>
       )}
 
+      <div
+        ref={finishHintRef}
+        role="tooltip"
+        style={{ display: 'none' }}
+        className="pointer-events-none absolute z-30 items-center gap-1.5 whitespace-nowrap rounded-lg bg-slate-900/90 dark:bg-white/95 px-2 py-1 text-[11px] font-medium text-white dark:text-slate-900 shadow-md"
+      >
+        <MousePointerClick className="h-3 w-3 text-amber-400 dark:text-amber-600" />
+        Right-click to change material finish
+      </div>
+
+      <div
+        ref={rotateLabelRef}
+        style={{ display: 'none' }}
+        className="pointer-events-none absolute z-30 rounded-md bg-slate-900/90 dark:bg-white/95 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-white dark:text-slate-900 shadow-md"
+      />
+
+      {/* Selected product and its current finishes (bottom-right, fades in/out with the selection) */}
+      {(() => {
+        const sel = selectedItemId ? items.find((i) => i.instanceId === selectedItemId) : null
+        return <SelectedProductCard item={sel} product={sel ? productsMap[sel.productId] : null} hidden={isDrawMode}
+            onRotate={onRotateItem ? (id, rotation) => onRotateItem(id, { rotation: Number(rotation.toFixed(4)) }) : undefined}
+          />
+      })()}
+
       {/* Interactive 3D / 2D Canvas */}
       <Canvas
         shadows
@@ -1418,6 +1557,8 @@ export default function SpaceCanvas3D({
                 isDrawMode={isDrawMode}
                 onSelect={onSelectItem}
                 onDragStart={startItemDrag}
+                onRotateStart={onRotateItem ? startItemRotate : undefined}
+                onHover={handleItemHover}
                 registerGroup={registerGroup}
                 onContextMenu={
                   onChangeItemSwatch

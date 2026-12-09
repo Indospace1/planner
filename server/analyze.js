@@ -138,6 +138,24 @@ function send(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
+// Starts a 200 JSON reply and writes a space every KEEPALIVE_MS until the answer is ready. Returns
+// (status, body) => void: the real status rides in the body as { error, status } when it is an error.
+const KEEPALIVE_MS = 10_000;
+function keepAlive(res) {
+  res.writeHead(200, {
+    'Content-Type': 'application/json',
+    'Cache-Control': 'no-cache, no-transform',
+    'X-Accel-Buffering': 'no',
+  });
+  res.write(' ');
+  const timer = setInterval(() => res.write(' '), KEEPALIVE_MS);
+  res.on('close', () => clearInterval(timer));
+  return (status, body) => {
+    clearInterval(timer);
+    res.end(JSON.stringify(status >= 400 ? { ...body, status } : body));
+  };
+}
+
 // Connect-style middleware: POST /api/analyze { image: <base64 jpeg/png>, mediaType, width, height, overlay?, previous? }
 // ai = resolveAiConfig(env) from config/ai.js
 export function analyzeMiddleware(ai) {
@@ -150,9 +168,13 @@ export function analyzeMiddleware(ai) {
     if (!key) {
       return send(res, 503, { error: 'No Gemini API key on the server. Put GEMINI_API_KEY in .env and restart `npm run dev`.' });
     }
+    let out = (status, body) => send(res, status, body);
     try {
       const { image, mediaType, width, height, overlay, previous } = JSON.parse(await readBody(req, maxImageBytes));
       if (!image || !['image/jpeg', 'image/png'].includes(mediaType)) return send(res, 400, { error: 'Expected a base64 jpeg or png.' });
+      // Gemini can think for minutes; from here on the reply is held open with a space every few seconds so a
+      // proxy in front (nginx 60s, Cloudflare 100s) does not time out with 504/524. Errors then go in the body.
+      out = keepAlive(res);
 
       const parts = overlay && previous
         ? [
@@ -192,24 +214,24 @@ export function analyzeMiddleware(ai) {
         const status = upstream.status === 401 || upstream.status === 403 ? 401
           : upstream.status === 429 ? 429
           : upstream.status >= 400 && upstream.status < 600 ? upstream.status : 502;
-        return send(res, status, { error: apiMsg });
+        return out(status, { error: apiMsg });
       }
 
       const candidate = data?.candidates?.[0];
       const finishReason = candidate?.finishReason;
       if (finishReason === 'SAFETY' || finishReason === 'PROHIBITED_CONTENT' || finishReason === 'BLOCKLIST') {
-        return send(res, 422, { error: 'The model declined to analyze this image.' });
+        return out(422, { error: 'The model declined to analyze this image.' });
       }
       if (finishReason === 'MAX_TOKENS') {
-        return send(res, 502, { error: 'The analysis was cut off. Try a simpler or smaller plan.' });
+        return out(502, { error: 'The analysis was cut off. Try a simpler or smaller plan.' });
       }
       const text = candidate?.content?.parts?.find(p => typeof p.text === 'string' && !p.thought)?.text
         ?? candidate?.content?.parts?.find(p => typeof p.text === 'string')?.text;
-      if (!text) return send(res, 502, { error: 'No analysis returned from Gemini.' });
-      send(res, 200, JSON.parse(text));
+      if (!text) return out(502, { error: 'No analysis returned from Gemini.' });
+      out(200, JSON.parse(text));
     } catch (err) {
       const status = err?.status ?? 500;
-      send(res, status >= 400 && status < 600 ? status : 500, { error: err?.message ?? 'Analysis failed' });
+      out(status >= 400 && status < 600 ? status : 500, { error: err?.message ?? 'Analysis failed' });
     }
   };
 }

@@ -1,4 +1,4 @@
-import React, { Component, Suspense, useEffect, useMemo, useRef } from 'react'
+import React, { Component, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -147,7 +147,7 @@ function LoadingPlaceholder({ dimensions }) {
   )
 }
 
-function LoadedGlbModel({ url, item, product, isSelected }) {
+function LoadedGlbModel({ url, item, product, isSelected, onRotateStart }) {
   // Downloaded with progress (loading bar), then handed to the 3D loader as a local object URL.
   const modelUrl = useModelUrl(url, product.name || product.sku || 'Product')
   const gltf = useGLTF(modelUrl)
@@ -195,19 +195,83 @@ function LoadedGlbModel({ url, item, product, isSelected }) {
     <>
       <primitive object={clonedScene} position={[0, metrics.yOffset, 0]} />
       {isSelected && (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.025, 0]}>
-          <ringGeometry
-            args={[metrics.ringRadius * 0.88, metrics.ringRadius, 36]}
-          />
-          <meshBasicMaterial
-            color="#f59e0b"
-            transparent
-            opacity={0.9}
-            side={THREE.DoubleSide}
-          />
-        </mesh>
+        <RotateRing radius={metrics.ringRadius} onRotateStart={onRotateStart && ((ev) => onRotateStart(item.instanceId, ev))} />
       )}
     </>
+  )
+}
+
+// Rotate cursor shown over the ring: a dark circular arrow with a white outline (falls back to grab).
+const ROTATE_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">' +
+    '<g stroke="white" stroke-width="4.5"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></g>' +
+    '<g stroke="#1e293b" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></g></svg>'
+)}") 12 12, grab`
+
+// Selection ring under a product, like 2d_floorplan's rotate handle: drag the ring, or the knob at the
+// product's front (+Z), to turn it. A wider invisible band takes the pointer so the ring is easy to grab.
+function RotateRing({ radius, onRotateStart }) {
+  const [hover, setHover] = useState(false)
+  const invalidate = useThree((state) => state.invalidate)
+  const knob = Math.max(0.055, radius * 0.1)
+  const active = hover && onRotateStart
+  const color = active ? '#fbbf24' : '#f59e0b'
+  const handlers = onRotateStart
+    ? {
+        onPointerDown: (e) => {
+          if (e.button !== 0) return
+          e.stopPropagation()
+          onRotateStart(e.nativeEvent)
+        },
+        onPointerOver: (e) => {
+          e.stopPropagation()
+          setHover(true)
+          invalidate()
+          document.body.style.cursor = ROTATE_CURSOR
+        },
+        onPointerOut: () => {
+          setHover(false)
+          invalidate()
+          if (document.body.style.cursor.startsWith('url(')) {
+            document.body.style.cursor = 'auto'
+          }
+        },
+      }
+    : {}
+
+  return (
+    <group position={[0, 0.025, 0]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
+        <ringGeometry args={[radius * (active ? 0.85 : 0.88), radius, 48]} />
+        <meshBasicMaterial color={color} transparent opacity={active ? 1 : 0.9} side={THREE.DoubleSide} depthWrite={false} />
+      </mesh>
+      {onRotateStart && (
+        <>
+          {/* Front knob with a short stem, like 2d_floorplan */}
+          <mesh position={[0, 0.002, radius + knob * 1.6]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
+            <circleGeometry args={[knob * (active ? 1.15 : 1), 24]} />
+            <meshBasicMaterial color={color} side={THREE.DoubleSide} depthWrite={false} />
+          </mesh>
+          <mesh position={[0, 0.003, radius + knob * 1.6]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={3}>
+            <circleGeometry args={[knob * 0.45, 20]} />
+            <meshBasicMaterial color="#ffffff" side={THREE.DoubleSide} depthWrite={false} />
+          </mesh>
+          <mesh position={[0, 0.001, radius + knob * 0.3]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
+            <planeGeometry args={[knob * 0.35, knob * 1.2]} />
+            <meshBasicMaterial color={color} side={THREE.DoubleSide} depthWrite={false} />
+          </mesh>
+          {/* Invisible hit areas: a wide band around the ring and a disc over the knob */}
+          <mesh rotation={[-Math.PI / 2, 0, 0]} {...handlers}>
+            <ringGeometry args={[radius * 0.72, radius * 1.14, 48]} />
+            <meshBasicMaterial transparent opacity={0} depthWrite={false} side={THREE.DoubleSide} />
+          </mesh>
+          <mesh position={[0, 0.004, radius + knob * 1.6]} rotation={[-Math.PI / 2, 0, 0]} {...handlers}>
+            <circleGeometry args={[knob * 2, 20]} />
+            <meshBasicMaterial transparent opacity={0} depthWrite={false} side={THREE.DoubleSide} />
+          </mesh>
+        </>
+      )}
+    </group>
   )
 }
 
@@ -218,6 +282,8 @@ export default function GlbFurnitureMesh({
   isDrawMode,
   onSelect,
   onDragStart,
+  onRotateStart,
+  onHover,
   onContextMenu,
   registerGroup,
 }) {
@@ -236,7 +302,7 @@ export default function GlbFurnitureMesh({
   const optimizedUrl = optimizedGlbUrl(product.glbUrl)
   const model = (url) => (
     <Suspense fallback={<LoadingPlaceholder dimensions={product.dimensions} />}>
-      <LoadedGlbModel url={url} item={item} product={product} isSelected={isSelected} />
+      <LoadedGlbModel url={url} item={item} product={product} isSelected={isSelected} onRotateStart={isDrawMode ? undefined : onRotateStart} />
     </Suspense>
   )
   const boxProps = {
@@ -272,9 +338,11 @@ export default function GlbFurnitureMesh({
         if (isDrawMode) return
         e.stopPropagation()
         document.body.style.cursor = 'grab'
+        onHover?.(item.instanceId)
       }}
       onPointerOut={() => {
         document.body.style.cursor = isDrawMode ? 'crosshair' : 'auto'
+        onHover?.(null)
       }}
     >
       {optimizedUrl === product.glbUrl ? (

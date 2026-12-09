@@ -1171,6 +1171,7 @@ export default function App() {
           onSelectItem={handleSelectItem}
           onSelectElement={handleSelectElement}
           onMoveItem={handleMoveItem}
+          onRotateItem={handleUpdateItemTransform}
           onAddSubFloor={handleAddSubFloor}
           onUpdateSubFloor={handleUpdateSubFloor}
           onAddWall={handleAddWall}
@@ -1193,12 +1194,6 @@ export default function App() {
           selectedElement={selectedElement}
           onSelectItem={handleSelectItem}
           onSelectElement={handleSelectElement}
-          onChangeItemSwatch={handleChangeItemSwatch}
-          onResetItemSwatches={handleResetItemSwatches}
-          onBatchSwatchByProduct={handleBatchSwatchByProduct}
-          onUpdateItemTransform={handleUpdateItemTransform}
-          onDuplicateItem={handleDuplicateItem}
-          onDeleteItem={handleDeleteItem}
           onUpdateSpaceProps={handleUpdateSpaceProps}
           onUpdateSubFloor={handleUpdateSubFloor}
           onDeleteSubFloor={handleDeleteSubFloor}

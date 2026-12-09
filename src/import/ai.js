@@ -7,10 +7,12 @@ const SEND_MAX = 1568;
 
 async function post(payload) {
   const res = await fetch('/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json', ...getAuthHeaders() }, body: JSON.stringify(payload) });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    console.error('Analysis failed', res.status, body);
-    throw new Error(body.error || "The floor plan couldn't be read. Try a clearer image, or a PNG instead of a PDF.");
+  // The server holds the reply open with leading spaces while Gemini works, then sends the JSON; an error after
+  // that point comes back as 200 with { error, status } in the body.
+  const body = await res.json().catch(() => null);
+  if (!res.ok || !body || body.error) {
+    console.error('Analysis failed', body?.status ?? res.status, body);
+    throw new Error(body?.error || "The floor plan couldn't be read. Try a clearer image, or a PNG instead of a PDF.");
   }
   return body;
 }
