@@ -21,8 +21,12 @@ export const AI_DEFAULTS = {
     model: 'gemini-2.5-flash-image',
     timeoutMs: 120_000,
     maxImageBytes: 20 * 1024 * 1024,
+    // Output resolution asked of Gemini ('1K', '2K' or '4K'). Models that do not support it get their default size.
+    imageSize: '2K',
     // Models offered in the dialog. The default model is added at the top if it is not listed here.
     models: [
+      // generationConfig: extra Gemini settings for this model only (merged over the shared ones).
+      { id: 'gemini-nano-banana-3', label: 'Gemini Nano Banana 3', generationConfig: { thinkingConfig: { thinkingLevel: 'medium' }, imageConfig: { imageSize: '2K' } } },
       { id: 'gemini-nano-banana-2.1', label: 'Gemini Nano Banana 2.1' },
       { id: 'gemini-2.5-flash-image', label: 'Gemini 2.5 Flash Image (Fast)' },
       { id: 'gemini-3.1-flash-image', label: 'Gemini 3.1 Flash Image (Balanced)' },

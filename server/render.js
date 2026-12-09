@@ -26,7 +26,7 @@ function send(res, status, body) {
 //   POST /api/render        -> { image: <base64>, mediaType, model?, style, lighting, prompt, summary }
 // ai = resolveAiConfig(env) from config/ai.js
 export function renderMiddleware(ai) {
-  const { model: defaultModel, models, styles, lighting: lights, timeoutMs, maxImageBytes } = ai.render;
+  const { model: defaultModel, models, styles, lighting: lights, timeoutMs, maxImageBytes, imageSize } = ai.render;
   const apiKey = ai.apiKey, referer = ai.referer;
   const allowedIds = new Set([...models.map(m => m.id), defaultModel]);
   const modelList = models.some(m => m.id === defaultModel)
@@ -39,7 +39,7 @@ export function renderMiddleware(ai) {
     const pathname = new URL(req.url, 'http://local').pathname;
     if (pathname === '/api/render/models') {
       if (req.method !== 'GET') return send(res, 405, { error: 'GET only' });
-      return send(res, 200, { defaultModel, models: modelList, styles: options(styles), lighting: options(lights) });
+      return send(res, 200, { defaultModel, models: options(modelList), styles: options(styles), lighting: options(lights) });
     }
     if (pathname !== '/api/render') return next();
     if (req.method !== 'POST') return send(res, 405, { error: 'POST only' });
@@ -69,7 +69,8 @@ export function renderMiddleware(ai) {
 
       const refHeader = referer || req.headers.referer || req.headers.origin || 'http://localhost:5173/';
       const endpoint = `${ai.apiBase}/models/${encodeURIComponent(chosenModel)}:generateContent`;
-      const upstream = await fetch(endpoint, {
+      const modelConfig = models.find(m => m.id === chosenModel)?.generationConfig || {};
+      const call = (withExtras) => fetch(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -86,10 +87,16 @@ export function renderMiddleware(ai) {
           }],
           generationConfig: {
             responseModalities: ['IMAGE', 'TEXT'],
+            ...(withExtras ? { ...(imageSize ? { imageConfig: { imageSize } } : {}), ...modelConfig } : {}),
           },
         }),
         signal: AbortSignal.timeout(timeoutMs),
       });
+
+      // Ask for imageSize (2K) and the model's own settings; a model that rejects them is asked again without.
+      const hasExtras = Boolean(imageSize) || Object.keys(modelConfig).length > 0;
+      let upstream = await call(hasExtras);
+      if (hasExtras && upstream.status === 400) upstream = await call(false);
 
       const data = await upstream.json().catch(() => ({}));
       if (!upstream.ok) {

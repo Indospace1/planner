@@ -19,7 +19,7 @@ const loadModels = () => {
   return modelsPromise
 }
 
-// capture() returns a PNG data URL of the current 3D view, or null. scene() returns { summary, materials, fileName }.
+// capture() returns a JPEG data URL of the current 3D view, or null. scene() returns { summary, materials, fileName }.
 export default function AiRenderModal({ isOpen, onClose, capture, scene }) {
   const [models, setModels] = useState([])
   const [model, setModel] = useState('')
@@ -87,7 +87,7 @@ export default function AiRenderModal({ isOpen, onClose, capture, scene }) {
         headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
         body: JSON.stringify({
           image: shot.split(',')[1],
-          mediaType: 'image/png',
+          mediaType: shot.slice(5, shot.indexOf(';')) || 'image/jpeg',
           model,
           style,
           lighting,
@@ -115,7 +115,7 @@ export default function AiRenderModal({ isOpen, onClose, capture, scene }) {
     if (!result) return
     const a = document.createElement('a')
     a.href = result.url
-    a.download = `${scene().fileName || 'planner'}-ai-render.png`
+    a.download = `${scene().fileName || 'planner'}-ai-render.${result.url.startsWith('data:image/jpeg') ? 'jpg' : 'png'}`
     a.click()
   }
 
