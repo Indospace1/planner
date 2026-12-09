@@ -1172,6 +1172,7 @@ export default function App() {
           onSelectElement={handleSelectElement}
           onMoveItem={handleMoveItem}
           onRotateItem={handleUpdateItemTransform}
+          onDuplicateItem={handleDuplicateItem}
           onAddSubFloor={handleAddSubFloor}
           onUpdateSubFloor={handleUpdateSubFloor}
           onAddWall={handleAddWall}

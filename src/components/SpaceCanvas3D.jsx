@@ -43,6 +43,25 @@ function DropBridge({ dropRef, invalidateRef }) {
       ray.setFromCamera(ndc, camera)
       return ray.ray.intersectPlane(floor, hit) ? { x: hit.x, z: hit.z } : null
     }
+    // Screen box of a scene object, in client pixels: { left, right, top, bottom }, or null when it is behind
+    // the camera. Used to open the finish pop-up beside a product.
+    const box = new THREE.Box3()
+    const corner = new THREE.Vector3()
+    dropRef.current.screenRect = (obj) => {
+      if (!obj) return null
+      box.setFromObject(obj)
+      if (box.isEmpty()) return null
+      const r = gl.domElement.getBoundingClientRect()
+      let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity
+      for (let i = 0; i < 8; i++) {
+        corner.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(camera)
+        if (corner.z > 1) return null
+        const x = r.left + ((corner.x + 1) / 2) * r.width
+        const y = r.top + ((1 - corner.y) / 2) * r.height
+        left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y)
+      }
+      return { left, right, top, bottom }
+    }
     return () => { dropRef.current = null }
   }, [gl, camera, dropRef])
   const invalidate = useThree((s) => s.invalidate)
@@ -611,6 +630,7 @@ export default function SpaceCanvas3D({
   onSelectElement,
   onMoveItem,
   onRotateItem,
+  onDuplicateItem,
   onAddSubFloor,
   onUpdateSubFloor,
   onAddWall,
@@ -1222,6 +1242,8 @@ export default function SpaceCanvas3D({
           <SwatchPopup
             x={swatchMenu.x}
             y={swatchMenu.y}
+            placement={swatchMenu.placement}
+            xAlt={swatchMenu.xAlt}
             item={it}
             product={pr}
             onChange={onChangeItemSwatch}
@@ -1390,6 +1412,20 @@ export default function SpaceCanvas3D({
         const sel = selectedItemId ? items.find((i) => i.instanceId === selectedItemId) : null
         return <SelectedProductCard item={sel} product={sel ? productsMap[sel.productId] : null} hidden={isDrawMode}
             onRotate={onRotateItem ? (id, rotation) => onRotateItem(id, { rotation: Number(rotation.toFixed(4)) }) : undefined}
+            onConfigure={onChangeItemSwatch ? (id, rect) => {
+              // Toggle the finish pop-up beside the product on screen (same pop-up as right-click); if the product is
+              // off screen, above the Configure button instead.
+              if (swatchMenu?.instanceId === id && swatchMenu.fromCard) return setSwatchMenu(null)
+              const r = rootRef.current?.getBoundingClientRect()
+              const ox = r?.left || 0, oy = r?.top || 0
+              const p = dropRef.current?.screenRect?.(itemGroupsRef.current.get(id))
+              const onScreen = p && r && p.right > r.left && p.left < r.right && p.bottom > r.top && p.top < r.bottom
+              setSwatchMenu(onScreen
+                ? { instanceId: id, x: p.right - ox + 12, xAlt: p.left - ox - 12, y: (p.top + p.bottom) / 2 - oy - 120, placement: 'beside', fromCard: true }
+                : { instanceId: id, x: rect.right - ox, y: rect.top - oy - 8, placement: 'above', fromCard: true })
+            } : undefined}
+            configuring={Boolean(sel && swatchMenu?.instanceId === sel.instanceId)}
+            onDuplicate={onDuplicateItem}
           />
       })()}
 

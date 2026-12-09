@@ -16,7 +16,11 @@ export function variantEntriesOf(product) {
 const optionTitle = (key, option) =>
   option.name?.trim() ? option.name : key === 'option1' ? 'Finish' : 'Secondary finish'
 
-export default function SwatchPopup({ x, y, item, product, onChange, onReset, onApplyAll, onClose }) {
+// placement: 'cursor' opens down-right of (x, y), like a context menu; 'above' puts the pop-up's bottom-right
+// corner at (x, y), for opening from a button; 'beside' opens right of x, or left of xAlt when it does not fit
+// on the right (x and xAlt are the two sides of a product on screen). Clicks on elements marked data-swatch-anchor do not close it,
+// so the button that opened it can toggle it.
+export default function SwatchPopup({ x, y, xAlt, placement = 'cursor', item, product, onChange, onReset, onApplyAll, onClose }) {
   const ref = useRef(null)
   const [pos, setPos] = useState({ left: x, top: y })
   const [hover, setHover] = useState(null) // swatch under the pointer, named in the footer
@@ -28,15 +32,20 @@ export default function SwatchPopup({ x, y, item, product, onChange, onReset, on
     const box = el?.offsetParent?.getBoundingClientRect()
     if (!el || !box) return
     const w = el.offsetWidth, h = el.offsetHeight
+    const left =
+      placement === 'above' ? x - w
+      : placement === 'beside' && x + w > box.width - 8 && xAlt != null && xAlt - w >= 8 ? xAlt - w
+      : x
+    const top = placement === 'above' ? y - h : y
     setPos({
-      left: Math.max(8, Math.min(x, box.width - w - 8)),
-      top: Math.max(8, Math.min(y, box.height - h - 8)),
+      left: Math.max(8, Math.min(left, box.width - w - 8)),
+      top: Math.max(8, Math.min(top, box.height - h - 8)),
     })
-  }, [x, y, entries.length])
+  }, [x, y, xAlt, placement, entries.length])
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }
-    const onDown = (e) => { if (!ref.current?.contains(e.target)) onClose() }
+    const onDown = (e) => { if (!ref.current?.contains(e.target) && !e.target.closest?.('[data-swatch-anchor]')) onClose() }
     window.addEventListener('keydown', onKey, true)
     window.addEventListener('pointerdown', onDown, true)
     return () => {

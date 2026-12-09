@@ -2,7 +2,7 @@ import React, { Component, Suspense, useEffect, useMemo, useRef, useState } from
 import { useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
-import { applySwatchesToScene } from '../utils/materialUtils'
+import { applyMetalReflections, applySwatchesToScene } from '../utils/materialUtils'
 import { optimizedGlbUrl } from '../services/glbProxy'
 import { useModelUrl } from '../services/modelLoader'
 
@@ -152,6 +152,7 @@ function LoadedGlbModel({ url, item, product, isSelected, onRotateStart }) {
   const modelUrl = useModelUrl(url, product.name || product.sku || 'Product')
   const gltf = useGLTF(modelUrl)
   const invalidate = useThree((state) => state.invalidate)
+  const gl = useThree((state) => state.gl)
 
   const materialIndexMap = useMemo(
     () => getSceneMaterialIndexMap(gltf),
@@ -188,8 +189,10 @@ function LoadedGlbModel({ url, item, product, isSelected, onRotateStart }) {
         onTextureReady: invalidate,
       }
     )
+    // Metal finishes (aluminium, steel) need something to reflect, or they render black.
+    applyMetalReflections(clonedScene, gl)
     invalidate()
-  }, [clonedScene, materialIndexMap, product.glbUrl, product.variants, item.swatches, invalidate])
+  }, [clonedScene, materialIndexMap, product.glbUrl, product.variants, item.swatches, invalidate, gl])
 
   return (
     <>

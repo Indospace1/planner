@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 
 /**
  * Converts a swatch asset URL to its 128px thumbnail variant.
@@ -306,6 +307,51 @@ export function ApplyTexture(material, swatch, materialProperties, { origMap = n
   material.needsUpdate = true
 }
 
+// ── Reflections for metal finishes ──
+// A fully metallic material shows only what it reflects. The planner scene has no environment, so aluminium and
+// steel finishes (material_properties.metallic = 1) rendered almost black whatever their color. Metallic
+// materials get a neutral studio reflection instead (three.js RoomEnvironment, built locally, no download).
+// One per renderer, because the texture lives on that renderer's GPU context.
+const metalEnvByRenderer = new WeakMap()
+// Reflection strength for metal finishes. Tuned so powder-coated aluminium (metallic 1, roughness 1 in the PIM)
+// matches the brightness of the triconville.com configurator, e.g. Bronze Aluminium F24 as a satin dark taupe.
+const METAL_ENV_INTENSITY = 2.5
+
+export function getMetalEnvMap(gl) {
+  if (!gl) return null
+  let env = metalEnvByRenderer.get(gl)
+  if (!env) {
+    const pmrem = new THREE.PMREMGenerator(gl)
+    const room = new RoomEnvironment()
+    env = pmrem.fromScene(room, 0.04).texture
+    room.dispose?.()
+    pmrem.dispose()
+    metalEnvByRenderer.set(gl, env)
+  }
+  return env
+}
+
+// Gives every metallic material under `root` the renderer's reflection map. Non-metal materials are left alone.
+export function applyMetalReflections(root, gl) {
+  const env = getMetalEnvMap(gl)
+  if (!root || !env) return
+  root.traverse((obj) => {
+    if (!obj.isMesh) return
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
+    for (const m of mats) {
+      if (m && m.metalness > 0.01 && (m.envMap !== env || m.envMapIntensity !== METAL_ENV_INTENSITY)) {
+        m.envMap = env
+        m.envMapIntensity = METAL_ENV_INTENSITY
+        m.needsUpdate = true
+      }
+    }
+  })
+}
+
+// API flags arrive as booleans, numbers or strings ("false", "0", "yes").
+const toBool = (v) =>
+  typeof v === 'boolean' ? v : typeof v === 'number' ? v !== 0 : ['true', '1', 'yes', 'y'].includes(String(v ?? '').trim().toLowerCase())
+
 const configuredMaterialCache = new Map()
 
 /**
@@ -392,7 +438,7 @@ export function applySwatchesToScene(
 
       overridesByIdx.set(texIdx, {
         swatch: chosenSwatch,
-        isTexture: Boolean(option.isTexture),
+        isTexture: toBool(option.isTexture ?? option.is_texture),
         materialProperties: option.material_properties,
         onTextureReady,
       })

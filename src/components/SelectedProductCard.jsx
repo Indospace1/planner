@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Box, RotateCw } from 'lucide-react'
+import { Box, Copy, Palette, RotateCw } from 'lucide-react'
 import { getResolvedSwatchesForItem, getSwatchDisplay } from '../utils/materialUtils'
 import { variantEntriesOf } from './SwatchPopup'
 
@@ -8,11 +8,15 @@ const FADE_MS = 200
 const optionTitle = (key, option) =>
   option?.name?.trim() ? option.name : key === 'option1' ? 'Finish' : 'Secondary finish'
 
-// Card in the bottom-right of the 3D view: the selected product, the finishes it has now, and rotate buttons.
-// Fades in when a product is selected and out when it is deselected; the last selection stays rendered
-// while it fades out. Only the buttons take the pointer, so the rest of the card never blocks the canvas.
-// onRotate(instanceId, rotation) sets the item's rotation in radians.
-export default function SelectedProductCard({ item, product, hidden = false, onRotate }) {
+// Card in the bottom-right of the 3D view: the selected product, chips of its current materials, a Configure
+// button that opens the finish pop-up (same as right-click), and rotate buttons.
+// Fades in when a product is selected and out when it is deselected; the last selection stays rendered while it
+// fades out. Only the controls take the pointer, so the rest of the card never blocks the canvas.
+//   onRotate(instanceId, rotation)  sets the item's rotation in radians
+//   onConfigure(instanceId, rect)   opens or closes the finish pop-up; rect is the Configure button's client rect
+//   configuring                     the pop-up is open for this item
+//   onDuplicate(instanceId)         places a copy of the item
+export default function SelectedProductCard({ item, product, hidden = false, onRotate, onConfigure, configuring = false, onDuplicate }) {
   const open = Boolean(item && product) && !hidden
   const [shown, setShown] = useState(open ? { item, product } : null)
   const [visible, setVisible] = useState(false)
@@ -34,15 +38,23 @@ export default function SelectedProductCard({ item, product, hidden = false, onR
   const finishes = variantEntriesOf(pr)
     .map(({ key, option }) => ({ key, title: optionTitle(key, option), swatch: resolved[key] || option.swatches[0] }))
     .filter((f) => f.swatch)
+  const interactive = visible ? 'pointer-events-auto' : 'pointer-events-none'
+  const tab = visible ? 0 : -1
+  // The pop-up always opens above the Configure button, whichever control was clicked.
+  const configure = (e) => {
+    const btn = e.currentTarget.closest('[data-configure-root]')?.querySelector('[data-configure-button]') || e.currentTarget
+    onConfigure?.(it.instanceId, btn.getBoundingClientRect())
+  }
 
   return (
     <div
-      aria-live="polite"
+      data-configure-root
       style={{ transitionDuration: `${FADE_MS}ms` }}
       className={`pointer-events-none absolute bottom-4 right-4 z-10 w-72 rounded-2xl border border-slate-200 dark:border-slate-700/70 bg-white/95 dark:bg-slate-900/90 backdrop-blur-md p-3 shadow-lg dark:shadow-2xl transition-[opacity,transform] ease-out motion-reduce:transition-none ${
         visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
       }`}
     >
+      {/* Product, with its current materials as small chips on the right */}
       <div className="flex items-center gap-2.5 min-w-0">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-1">
           {pr.featuredImage ? (
@@ -52,56 +64,72 @@ export default function SelectedProductCard({ item, product, hidden = false, onR
           )}
         </div>
         <div className="min-w-0 flex-1">
-          {pr.sku && (
-            <div className="text-[10px] font-semibold tracking-wide text-amber-700 dark:text-amber-300 truncate">
-              {pr.sku}
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0 text-[10px] font-semibold tracking-wide text-amber-700 dark:text-amber-300 truncate">{pr.sku}</div>
+            {finishes.length > 0 && (
+              <div className={`flex shrink-0 items-center gap-1 ${interactive}`}>
+                {finishes.map(({ key, title, swatch }) => {
+                  const display = getSwatchDisplay(swatch)
+                  const label = `${title}: ${swatch.code ? `${swatch.code} · ` : ''}${swatch.name}`
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      tabIndex={tab}
+                      data-swatch-anchor
+                      onClick={configure}
+                      title={label}
+                      aria-label={label}
+                      className="h-4 w-4 overflow-hidden rounded border border-slate-300 dark:border-slate-600 transition hover:scale-110 hover:border-amber-400 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                      style={{ backgroundColor: display.color }}
+                    >
+                      {display.imageUrl && <img src={display.imageUrl} alt="" className="h-full w-full object-cover" />}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+          <div className="mt-0.5 text-xs font-bold text-slate-900 dark:text-white truncate">{pr.name}</div>
+          {finishes.length === 0 && (
+            <div className="text-[10px] text-slate-500 dark:text-slate-400">
+              {pr.isConfiguratorLoaded ? 'Standard finish' : 'Loading finishes…'}
             </div>
           )}
-          <div className="text-xs font-bold text-slate-900 dark:text-white truncate">{pr.name}</div>
         </div>
       </div>
 
-      <div className="mt-2.5 border-t border-slate-200/80 dark:border-slate-800 pt-2.5 space-y-2">
-        {finishes.length > 0 ? (
-          finishes.map(({ key, title, swatch }) => {
-            const display = getSwatchDisplay(swatch)
-            return (
-              <div key={key} className="flex items-center gap-2 min-w-0">
-                <span
-                  className="h-6 w-6 shrink-0 overflow-hidden rounded-md border border-slate-300 dark:border-slate-600"
-                  style={{ backgroundColor: display.color }}
-                >
-                  {display.imageUrl && <img src={display.imageUrl} alt="" className="h-full w-full object-cover" />}
-                </span>
-                <div className="min-w-0 flex-1 leading-tight">
-                  <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">{title}</div>
-                  <div className="text-[11px] font-medium text-slate-800 dark:text-slate-200 truncate">
-                    {swatch.code && <span className="font-mono font-semibold">{swatch.code}</span>}
-                    {swatch.code && swatch.name ? ' · ' : ''}
-                    {swatch.name}
-                  </div>
-                </div>
-              </div>
-            )
-          })
-        ) : (
-          <div className="text-[11px] text-slate-500 dark:text-slate-400">
-            {pr.isConfiguratorLoaded ? 'Standard finish' : 'Loading finishes…'}
-          </div>
-        )}
-      </div>
+      {/* Configure: opens the finish pop-up beside the product */}
+      {finishes.length > 0 && onConfigure && (
+        <div className="mt-2.5 border-t border-slate-200/80 dark:border-slate-800 pt-2.5">
+          <button
+            type="button"
+            tabIndex={tab}
+            data-swatch-anchor
+            data-configure-button
+            onClick={configure}
+            aria-expanded={configuring}
+            aria-haspopup="dialog"
+            className={`${interactive} flex w-full items-center justify-center gap-1.5 rounded-lg border py-1.5 text-[11px] font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+              configuring
+                ? 'border-amber-400 bg-amber-100 text-amber-900 dark:border-amber-500/60 dark:bg-amber-500/20 dark:text-amber-200'
+                : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300 dark:hover:bg-amber-500/20'
+            }`}
+          >
+            <Palette className="h-3.5 w-3.5" />
+            Configure product
+          </button>
+        </div>
+      )}
 
-      {onRotate && (
-        <div
-          className={`mt-2.5 flex items-center gap-1.5 border-t border-slate-200/80 dark:border-slate-800 pt-2.5 ${
-            visible ? 'pointer-events-auto' : 'pointer-events-none'
-          }`}
-        >
-          {[45, 90].map((deg) => (
+      {/* Rotate */}
+      {(onRotate || onDuplicate) && (
+        <div className={`mt-2.5 flex items-center gap-1.5 border-t border-slate-200/80 dark:border-slate-800 pt-2.5 ${interactive}`}>
+          {onRotate && [45, 90].map((deg) => (
             <button
               key={deg}
               type="button"
-              tabIndex={visible ? 0 : -1}
+              tabIndex={tab}
               onClick={() => onRotate(it.instanceId, (it.rotation || 0) + (deg * Math.PI) / 180)}
               title={`Rotate ${deg}°`}
               className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-700 py-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-200 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
@@ -110,6 +138,18 @@ export default function SelectedProductCard({ item, product, hidden = false, onR
               +{deg}°
             </button>
           ))}
+          {onDuplicate && (
+            <button
+              type="button"
+              tabIndex={tab}
+              onClick={() => onDuplicate(it.instanceId)}
+              title="Duplicate (Ctrl+D)"
+              aria-label="Duplicate product"
+              className="inline-flex h-[30px] w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+            >
+              <Copy className="h-3.5 w-3.5" />
+            </button>
+          )}
           <span
             title="Current rotation"
             className="shrink-0 rounded-md bg-slate-100 dark:bg-slate-800 px-1.5 py-1 text-[10px] font-mono font-semibold tabular-nums text-slate-500 dark:text-slate-400"
