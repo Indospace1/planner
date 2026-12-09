@@ -6,6 +6,9 @@ import { applyMetalReflections, applySwatchesToScene } from '../utils/materialUt
 import { optimizedGlbUrl } from '../services/glbProxy'
 import { useModelUrl } from '../services/modelLoader'
 
+// Parts with this many triangles or more cast and receive no shadows (same limit as 2d_floorplan).
+const SHADOW_MAX_TRIS = 25000
+
 // Cache glTF material index maps and bounding box metrics per loaded gltf.scene
 const sceneMetricsCache = new WeakMap()
 const sceneMaterialIndexCache = new WeakMap()
@@ -169,9 +172,19 @@ function LoadedGlbModel({ url, item, product, isSelected, onRotateStart }) {
     const clone = gltf.scene.clone(true)
     clone.traverse((obj) => {
       if (obj.isMesh) {
-        obj.castShadow = true
-        obj.receiveShadow = true
+        // Like 2d_floorplan (items3d.js): heavy parts such as wicker and rope weaves skip shadows, which would
+        // draw them a second time every frame.
+        const g = obj.geometry
+        const tris = (g?.index ? g.index.count : g?.attributes.position?.count ?? 0) / 3
+        obj.castShadow = tris < SHADOW_MAX_TRIS
+        obj.receiveShadow = tris < SHADOW_MAX_TRIS
         obj.userData.__origMaterial = obj.material
+      }
+      // The parts inside a product never move on their own: freeze their transforms so three.js skips
+      // recomputing them each frame. The clone's root stays live (its position is set from props).
+      if (obj !== clone) {
+        obj.updateMatrix()
+        obj.matrixAutoUpdate = false
       }
     })
     return clone

@@ -6,6 +6,7 @@ import GlbFurnitureMesh from './GlbFurnitureMesh'
 import { findFloorMaterial, getSurfaceTexture } from '../utils/surfaceMaterials'
 import { WallsViewController } from './WallsView'
 import CaptureBridge from './CaptureBridge'
+import RedrawOnLoad from './RedrawOnLoad'
 import { DrawingPlane } from './DrawingOverlay'
 import { EDGE_KINDS, isSolidWall, wallCutouts, wallLength } from '../utils/zoneShell'
 
@@ -183,7 +184,7 @@ function RoomFloor({ room, hot, onHover, onOpen, isDark }) {
 const FOV = 42
 const TOP_FOV = 8
 function FitCamera({ bounds, topView, height }) {
-  const { camera, controls, size: viewport } = useThree()
+  const { camera, controls, size: viewport, invalidate } = useThree()
   const aspect = viewport.width / Math.max(1, viewport.height)
   useEffect(() => {
     // A narrow lens from far away in top view, so walls look flat like a drawn plan instead of looming.
@@ -199,7 +200,8 @@ function FitCamera({ bounds, topView, height }) {
     }
     camera.lookAt(0, 0, 0)
     if (controls) { controls.target.set(0, 0, 0); controls.update() }
-  }, [bounds.w, bounds.d, topView, height, aspect, camera, controls])
+    invalidate()
+  }, [bounds.w, bounds.d, topView, height, aspect, camera, controls, invalidate])
   return null
 }
 
@@ -212,7 +214,7 @@ export default function ZonePlan3D({ rooms, shell, bounds, productsMap, isDark, 
   const size = Math.max(bounds.w, bounds.d, 6)
 
   return (
-    <Canvas shadows dpr={[1, 2]} camera={{ fov: FOV, near: 0.1, far: 1000, position: [size, size, size] }}>
+    <Canvas shadows frameloop="demand" dpr={[1, 1.75]} camera={{ fov: FOV, near: 0.1, far: 1000, position: [size, size, size] }}>
       <color attach="background" args={[isDark ? '#0b1120' : '#eef2f6']} />
       <ambientLight intensity={isDark ? 0.6 : 0.8} />
       <hemisphereLight args={[isDark ? '#f8fafc' : '#ffffff', isDark ? '#1e293b' : '#cbd5e1', isDark ? 0.45 : 0.6]} />
@@ -230,6 +232,7 @@ export default function ZonePlan3D({ rooms, shell, bounds, productsMap, isDark, 
       />
       <FitCamera bounds={bounds} topView={topView} height={height} />
       <WallsViewController enabled={!topView} />
+      <RedrawOnLoad />
       {captureRef && <CaptureBridge captureRef={captureRef} />}
 
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} receiveShadow>

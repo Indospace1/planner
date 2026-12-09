@@ -1,5 +1,5 @@
 import React, { useSyncExternalStore } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { BrickWall } from 'lucide-react'
 
@@ -46,6 +46,8 @@ export function useWallsView() {
 const v = new THREE.Vector3()
 export function WallsViewController({ enabled = true }) {
   const current = useWallsView()
+  const invalidate = useThree((s) => s.invalidate)
+  React.useEffect(() => { invalidate() }, [current, enabled, invalidate]) // views draw on demand
   useFrame(({ scene, camera }) => {
     const m = enabled ? current : 'full'
     const walls = []

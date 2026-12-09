@@ -21,6 +21,7 @@ import SelectedProductCard from './SelectedProductCard'
 import { cycleWallsView, WallsViewButton, WallsViewController } from './WallsView'
 import AiRenderModal from './AiRenderModal'
 import CaptureBridge from './CaptureBridge'
+import RedrawOnLoad from './RedrawOnLoad'
 import { DrawingOverlayControl, DrawingPlane, underlayFor, useDrawingOverlay } from './DrawingOverlay'
 import { getItemFinishSummary } from '../utils/materialUtils'
 import { computePolygonArea, getSurfaceElevationAt } from '../utils/spaceUtils'
@@ -73,7 +74,7 @@ function DropBridge({ dropRef, invalidateRef }) {
 
 
 function CameraRig({ width, depth, spaceKey, viewMode, controlsRef }) {
-  const { camera } = useThree()
+  const { camera, invalidate } = useThree()
 
   useEffect(() => {
     const maxDim = Math.max(width, depth, 8)
@@ -88,7 +89,8 @@ function CameraRig({ width, depth, spaceKey, viewMode, controlsRef }) {
       controlsRef.current.target.set(0, 0, 0)
       controlsRef.current.update()
     }
-  }, [width, depth, spaceKey, viewMode, camera, controlsRef])
+    invalidate()
+  }, [width, depth, spaceKey, viewMode, camera, controlsRef, invalidate])
 
   return null
 }
@@ -1432,7 +1434,9 @@ export default function SpaceCanvas3D({
       {/* Interactive 3D / 2D Canvas */}
       <Canvas
         shadows
-        dpr={[1, 2]}
+        // Draw only when something changes, and cap the pixel ratio, like 2d_floorplan (view3d.js).
+        frameloop="demand"
+        dpr={[1, 1.75]}
         camera={{ fov: 42, near: 0.2, far: 1200, position: [14, 14, 16] }}
         onPointerMissed={() => {
           if (!isDrawMode) {
@@ -1613,6 +1617,7 @@ export default function SpaceCanvas3D({
         {drawing && overlay.show && <DrawingPlane underlay={drawing} opacity={overlay.opacity} />}
         <WallsViewController enabled={viewMode === '3d'} />
         <DropBridge dropRef={dropRef} invalidateRef={invalidateRef} />
+        <RedrawOnLoad />
       </Canvas>
 
       <AiRenderModal
