@@ -28,7 +28,6 @@ import TopBar from './components/TopBar'
 import SpacesSidebar from './components/SpacesSidebar'
 import SpaceCanvas3D from './components/SpaceCanvas3D'
 import InspectorPanel from './components/InspectorPanel'
-import AddProductModal from './components/AddProductModal'
 import CreateProjectModal from './components/CreateProjectModal'
 import EditProjectModal from './components/EditProjectModal'
 import CreateSpaceModal from './components/CreateSpaceModal'
@@ -181,7 +180,6 @@ export default function App() {
     setSelectedElement(null)
     setShowStartupModal(true)
     setDemoPlannerError(null)
-    setIsAddProductOpen(false)
     setIsFulfillmentOpen(false)
   }
 
@@ -201,8 +199,8 @@ export default function App() {
   const [loadingDemoPlanner, setLoadingDemoPlanner] = useState(false)
   const [demoPlannerError, setDemoPlannerError] = useState(null)
 
-  // Modal states
-  const [isAddProductOpen, setIsAddProductOpen] = useState(false)
+  // Modal states & right-sidebar product library trigger
+  const [openLibrarySignal, setOpenLibrarySignal] = useState(0)
   const [isNewProjectOpen, setIsNewProjectOpen] = useState(false)
   const [editingProject, setEditingProject] = useState(null)
   const [editingSpace, setEditingSpace] = useState(null)
@@ -648,33 +646,53 @@ export default function App() {
     initialSpaceName,
     width,
     depth,
+    importedSpace,
   }) => {
-    const firstSpaceId = uid('space')
+    let firstSpace
+    let selectedLeafId
+    if (importedSpace) {
+      firstSpace = importedSpace
+      selectedLeafId = importedSpace.hasSubSpaces
+        ? importedSpace.subSpaces?.[0]?.id || importedSpace.id
+        : importedSpace.id
+    } else {
+      const firstSpaceId = uid('space')
+      firstSpace = {
+        id: firstSpaceId,
+        name: initialSpaceName,
+        hasSubSpaces: false,
+        width,
+        depth,
+        multiplier: 1,
+        floorMaterial: 'pearl',
+        floorPolygon: null,
+        items: [],
+        subSpaces: [],
+      }
+      selectedLeafId = firstSpaceId
+    }
+
     const newProj = {
       id: uid('proj'),
       name,
       client,
       location,
       status: 'In Design',
-      spaces: [
-        {
-          id: firstSpaceId,
-          name: initialSpaceName,
-          hasSubSpaces: false,
-          width,
-          depth,
-          multiplier: 1,
-          floorMaterial: 'pearl',
-          floorPolygon: null,
-          items: [],
-          subSpaces: [],
-        },
-      ],
+      spaces: [firstSpace],
     }
     setProjects((prev) => [...prev, newProj])
     setSelectedProjectId(newProj.id)
-    setSelectedSpaceId(firstSpaceId)
+    setSelectedSpaceId(selectedLeafId)
     setSelectedItemId(null)
+    setShowStartupModal(false)
+    if (importedSpace) {
+      showPlannerStatus(
+        'success',
+        importedSpace.hasSubSpaces
+          ? `Created ${name} with ${importedSpace.subSpaces.length} spaces from the floor plan`
+          : `Created ${name} with ${importedSpace.name} from the floor plan`
+      )
+    }
   }
 
   // Import Drawing: the zone of rooms built from a drawing joins the open project, or starts a new one.
@@ -951,7 +969,6 @@ export default function App() {
   // Hotkeys are off then, so a key never changes the plan hidden behind a dialog.
   const anyDialogOpen = Boolean(
     showStartupModal ||
-      isAddProductOpen ||
       isNewProjectOpen ||
       editingProject ||
       editingSpace ||
@@ -1060,7 +1077,7 @@ export default function App() {
       case 'A':
         if (activeSpace && !e.shiftKey) {
           e.preventDefault()
-          setIsAddProductOpen(true)
+          setOpenLibrarySignal((n) => n + 1)
         }
         return
       default:
@@ -1157,7 +1174,7 @@ export default function App() {
           onAddSubFloor={handleAddSubFloor}
           onUpdateSubFloor={handleUpdateSubFloor}
           onAddWall={handleAddWall}
-          onOpenAddProduct={() => setIsAddProductOpen(true)}
+          onOpenAddProduct={() => setOpenLibrarySignal((n) => n + 1)}
           onDropProduct={handleDropProduct}
           onChangeItemSwatch={handleChangeItemSwatch}
           onResetItemSwatches={handleResetItemSwatches}
@@ -1187,21 +1204,12 @@ export default function App() {
           onDeleteSubFloor={handleDeleteSubFloor}
           onUpdateWall={handleUpdateWall}
           onDeleteWall={handleDeleteWall}
-          onOpenAddProduct={() => setIsAddProductOpen(true)}
+          openLibrarySignal={openLibrarySignal}
           onAddProduct={handleAddProductToSpace}
         />
       </div>
 
       {/* Interactive Modals */}
-      <AddProductModal
-        key={authToken}
-        isOpen={isAddProductOpen}
-        activeSpaceName={activeSpace?.name || 'Space'}
-        currency={authUser.currency}
-        onAddProduct={handleAddProductToSpace}
-        onClose={() => setIsAddProductOpen(false)}
-      />
-
       <CreateProjectModal
         isOpen={isNewProjectOpen}
         onCreateProject={handleCreateProject}

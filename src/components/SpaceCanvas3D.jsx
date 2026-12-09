@@ -1127,10 +1127,6 @@ export default function SpaceCanvas3D({
 
       {/* Top-Right Canvas Controls */}
       <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
-        {viewMode === '3d' && walls.length > 0 && (
-          <WallsViewButton className="rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-700/60 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-amber-400 dark:hover:border-amber-500/50 shadow-md dark:shadow-xl" />
-        )}
-
         {/* 3D / 2D Plan Switcher */}
         <div className="flex items-center rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-700/60 p-1 shadow-md dark:shadow-xl">
           <button
@@ -1157,16 +1153,44 @@ export default function SpaceCanvas3D({
           </button>
         </div>
 
-        {/* Draw Sub-Floor / Deck & Draw Wall Buttons */}
+        {/* AI Render of the current 3D view */}
+        {!isDrawMode && (
+          <button
+            onClick={() => setIsRenderOpen(true)}
+            disabled={viewMode !== '3d'}
+            className="flex items-center gap-1.5 rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-700/60 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-amber-400 dark:hover:border-amber-500/50 hover:text-amber-700 dark:hover:text-amber-300 transition shadow-md dark:shadow-xl cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+            title={viewMode === '3d' ? 'Generate a photorealistic render of this view' : 'Switch to 3D to render'}
+          >
+            <ImagePlus className="h-3.5 w-3.5" />
+            AI Render
+          </button>
+        )}
+
+        {/* Add Product Trigger */}
+        <button
+          onClick={onOpenAddProduct}
+          className="flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold px-3.5 py-2 text-xs transition shadow-md shadow-amber-500/25 cursor-pointer"
+        >
+          <Plus className="h-4 w-4 stroke-[2.5]" />
+          Add product
+        </button>
+      </div>
+
+      {/* Right-Edge Vertical Tool Stack: Walls Up, Draw floor, Draw wall */}
+      <div className="absolute top-16 right-4 z-10 flex flex-col items-end gap-2">
+        {viewMode === '3d' && walls.length > 0 && (
+          <WallsViewButton className="rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-700/60 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-amber-400 dark:hover:border-amber-500/50 shadow-md dark:shadow-xl" />
+        )}
+
         {!isDrawMode ? (
           <>
             <button
               onClick={() => startDrawMode('subfloor')}
               className="flex items-center gap-1.5 rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-700/60 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-amber-400 dark:hover:border-amber-500/50 hover:text-amber-700 dark:hover:text-amber-300 transition shadow-md dark:shadow-xl cursor-pointer"
-              title="Draw a raised sub-floor or deck on this space"
+              title="Draw a floor or deck on this space"
             >
               <PenTool className="h-3.5 w-3.5" />
-              Draw sub-floor
+              Draw floor
             </button>
             <button
               onClick={() => startDrawMode('wall')}
@@ -1183,31 +1207,9 @@ export default function SpaceCanvas3D({
             className="flex items-center gap-1.5 rounded-xl bg-amber-100 dark:bg-amber-500/20 border border-amber-400 dark:border-amber-500/50 px-3 py-2 text-xs font-semibold text-amber-800 dark:text-amber-300 transition shadow-md cursor-pointer"
           >
             <X className="h-3.5 w-3.5" />
-            Stop drawing {drawMode === 'wall' ? 'walls' : 'sub-floors'}
+            Stop drawing {drawMode === 'wall' ? 'walls' : 'floors'}
           </button>
         )}
-
-        {/* AI Render of the current 3D view */}
-        {!isDrawMode && (
-          <button
-            onClick={() => setIsRenderOpen(true)}
-            disabled={viewMode !== '3d'}
-            className="flex items-center gap-1.5 rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-700/60 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-amber-400 dark:hover:border-amber-500/50 hover:text-amber-700 dark:hover:text-amber-300 transition shadow-md dark:shadow-xl cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-            title={viewMode === '3d' ? 'Generate a photorealistic render of this view' : 'Switch to 3D to render'}
-          >
-            <ImagePlus className="h-3.5 w-3.5" />
-            AI Render
-          </button>
-        )}
-
-        {/* Add Product Popup Trigger */}
-        <button
-          onClick={onOpenAddProduct}
-          className="flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold px-3.5 py-2 text-xs transition shadow-md shadow-amber-500/25 cursor-pointer"
-        >
-          <Plus className="h-4 w-4 stroke-[2.5]" />
-          Add product
-        </button>
       </div>
 
       {/* Applied Toast Notification */}

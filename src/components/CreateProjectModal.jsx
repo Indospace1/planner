@@ -1,19 +1,87 @@
-import React, { useState } from 'react'
-import { Building2, X } from 'lucide-react'
+import React, { useRef, useState } from 'react'
+import { Building2, Ruler, ScanLine, X } from 'lucide-react'
+import FloorplanImport from './FloorplanImport'
 
 export default function CreateProjectModal({ isOpen, onCreateProject, onClose }) {
   const [name, setName] = useState('')
   const [client, setClient] = useState('')
   const [location, setLocation] = useState('')
+  const [starterMode, setStarterMode] = useState('manual') // 'manual' | 'import'
   const [initialSpaceName, setInitialSpaceName] = useState('Main Hall')
   const [width, setWidth] = useState(20)
   const [depth, setDepth] = useState(14)
 
+  // Import 2D floor plan (AI) state
+  const [importSpaceName, setImportSpaceName] = useState('')
+  const [importNameAuto, setImportNameAuto] = useState(true)
+  const [importLayout, setImportLayout] = useState('direct') // 'direct' | 'zone'
+  const [importBusy, setImportBusy] = useState(false)
+  const suggestedNameRef = useRef('')
+
   if (!isOpen) return null
+
+  const importing = starterMode === 'import'
+
+  const resetImport = () => {
+    setImportSpaceName('')
+    setImportNameAuto(true)
+    setImportLayout('direct')
+    setImportBusy(false)
+    suggestedNameRef.current = ''
+  }
+
+  const resetAll = () => {
+    setName('')
+    setClient('')
+    setLocation('')
+    setStarterMode('manual')
+    setInitialSpaceName('Main Hall')
+    setWidth(20)
+    setDepth(14)
+    resetImport()
+  }
+
+  const switchStarterMode = (nextMode) => {
+    if (importBusy || nextMode === starterMode) return
+    if (starterMode === 'import') resetImport()
+    setStarterMode(nextMode)
+  }
+
+  const handleClose = () => {
+    if (importBusy) return
+    resetImport()
+    setStarterMode('manual')
+    onClose()
+  }
+
+  // Auto-create the project and close the modal as soon as 2D AI analysis finishes.
+  const handleImportResult = (res) => {
+    if (!res?.space) return
+    const resolvedSpaceName =
+      (!importNameAuto && importSpaceName.trim()) ||
+      suggestedNameRef.current ||
+      importSpaceName.trim() ||
+      res.space.name ||
+      'Floor Plan'
+    const resolvedProjectName = name.trim() || resolvedSpaceName
+
+    onCreateProject({
+      name: resolvedProjectName,
+      client: client.trim() || 'Private Hospitality Client',
+      location: location.trim() || 'Dubai, UAE',
+      importedSpace: {
+        ...res.space,
+        name: resolvedSpaceName,
+      },
+    })
+    resetAll()
+    onClose()
+  }
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    if (!name.trim()) return
+    if (importing || !name.trim()) return
+
     onCreateProject({
       name: name.trim(),
       client: client.trim() || 'Private Hospitality Client',
@@ -22,12 +90,8 @@ export default function CreateProjectModal({ isOpen, onCreateProject, onClose })
       width: Math.max(4, Number(width) || 20),
       depth: Math.max(4, Number(depth) || 14),
     })
-    setName('')
-    setClient('')
-    setLocation('')
-    setInitialSpaceName('Main Hall')
-    setWidth(20)
-    setDepth(14)
+
+    resetAll()
     onClose()
   }
 
@@ -49,14 +113,17 @@ export default function CreateProjectModal({ isOpen, onCreateProject, onClose })
             </div>
           </div>
           <button
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+            type="button"
+            onClick={handleClose}
+            disabled={importBusy}
+            aria-label="Close"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white cursor-pointer disabled:cursor-wait disabled:opacity-50"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="max-h-[calc(90vh-4.5rem)] overflow-y-auto p-5 space-y-4">
           <label className="block">
             <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
               Project name *
@@ -98,61 +165,241 @@ export default function CreateProjectModal({ isOpen, onCreateProject, onClose })
             </label>
           </div>
 
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-3.5 space-y-3">
-            <div className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
-              Starter floor space
-            </div>
-            <label className="block">
-              <span className="text-xs text-slate-700 dark:text-slate-300">
-                Initial space name
+          <div className="border-t border-slate-200 dark:border-slate-800 pt-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="h-3.5 w-1 rounded-full bg-amber-500" aria-hidden="true" />
+                <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                  Starter floor space
+                </span>
+              </div>
+              <span className="text-[10px] text-slate-400 dark:text-slate-500">
+                Choose setup method
               </span>
-              <input
-                type="text"
-                value={initialSpaceName}
-                onChange={(e) => setInitialSpaceName(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none"
-              />
-            </label>
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block">
-                <span className="text-xs text-slate-700 dark:text-slate-300">Width (m)</span>
-                <input
-                  type="number"
-                  min="4"
-                  max="250"
-                  value={width}
-                  onChange={(e) => setWidth(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none"
+            </div>
+
+            <div
+              role="tablist"
+              aria-label="Starter floor space mode"
+              className="grid grid-cols-2 gap-2"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!importing}
+                disabled={importBusy}
+                onClick={() => switchStarterMode('manual')}
+                className={`group flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition cursor-pointer disabled:cursor-wait ${
+                  !importing
+                    ? 'border-amber-400 dark:border-amber-500/70 bg-amber-50/70 dark:bg-amber-500/10 ring-2 ring-amber-400/20 shadow-xs'
+                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 hover:border-amber-300/70 dark:hover:border-slate-700'
+                }`}
+              >
+                <span
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition ${
+                    !importing
+                      ? 'bg-amber-500 text-slate-950 shadow-xs'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-200'
+                  }`}
+                >
+                  <Ruler className="h-3.5 w-3.5" />
+                </span>
+                <span className="min-w-0">
+                  <span
+                    className={`block truncate text-xs font-semibold ${
+                      !importing
+                        ? 'text-amber-950 dark:text-amber-200'
+                        : 'text-slate-700 dark:text-slate-300'
+                    }`}
+                  >
+                    Form
+                  </span>
+                  <span className="block truncate text-[10px] text-slate-500 dark:text-slate-400">
+                    Set dimensions
+                  </span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={importing}
+                disabled={importBusy}
+                onClick={() => switchStarterMode('import')}
+                className={`group flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition cursor-pointer disabled:cursor-wait ${
+                  importing
+                    ? 'border-amber-400 dark:border-amber-500/70 bg-amber-50/70 dark:bg-amber-500/10 ring-2 ring-amber-400/20 shadow-xs'
+                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 hover:border-amber-300/70 dark:hover:border-slate-700'
+                }`}
+              >
+                <span
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition ${
+                    importing
+                      ? 'bg-amber-500 text-slate-950 shadow-xs'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-200'
+                  }`}
+                >
+                  <ScanLine className="h-3.5 w-3.5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1.5">
+                    <span
+                      className={`truncate text-xs font-semibold ${
+                        importing
+                          ? 'text-amber-950 dark:text-amber-200'
+                          : 'text-slate-700 dark:text-slate-300'
+                      }`}
+                    >
+                      Import 2D plan
+                    </span>
+                    <span
+                      className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase leading-none tracking-wide ${
+                        importing
+                          ? 'bg-amber-500/20 text-amber-800 dark:text-amber-300'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                      }`}
+                    >
+                      AI
+                    </span>
+                  </span>
+                  <span className="block truncate text-[10px] text-slate-500 dark:text-slate-400">
+                    Upload image / PDF
+                  </span>
+                </span>
+              </button>
+            </div>
+
+            <div
+              role="tabpanel"
+              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-3.5 space-y-3"
+            >
+              {!importing ? (
+              <>
+                <label className="block">
+                  <span className="text-xs text-slate-700 dark:text-slate-300">
+                    Space name
+                  </span>
+                  <input
+                    type="text"
+                    value={initialSpaceName}
+                    onChange={(e) => setInitialSpaceName(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none"
+                  />
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block">
+                    <span className="text-xs text-slate-700 dark:text-slate-300">Width (m)</span>
+                    <input
+                      type="number"
+                      min="4"
+                      max="250"
+                      value={width}
+                      onChange={(e) => setWidth(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="text-xs text-slate-700 dark:text-slate-300">Depth (m)</span>
+                    <input
+                      type="number"
+                      min="4"
+                      max="250"
+                      value={depth}
+                      onChange={(e) => setDepth(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none"
+                    />
+                  </label>
+                </div>
+              </>
+            ) : (
+              <div className="space-y-3">
+                <label className="block">
+                  <span className="text-xs text-slate-700 dark:text-slate-300">
+                    Space name
+                  </span>
+                  <input
+                    type="text"
+                    placeholder="Auto-filled from floor plan"
+                    value={importSpaceName}
+                    onChange={(e) => {
+                      setImportSpaceName(e.target.value)
+                      setImportNameAuto(!e.target.value.trim())
+                    }}
+                    className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-amber-500 focus:outline-none"
+                  />
+                </label>
+
+                <fieldset className="space-y-1.5" disabled={importBusy}>
+                  <legend className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                    1. How should this plan be added?
+                  </legend>
+                  <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Plan layout">
+                    {[
+                      ['direct', 'One direct space', 'The whole plan as one space, with its walls'],
+                      ['zone', 'Break into sub-spaces', 'A zone with one space per room and outdoor area'],
+                    ].map(([id, title, hint]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        role="radio"
+                        aria-checked={importLayout === id}
+                        onClick={() => setImportLayout(id)}
+                        className={`rounded-xl border p-2.5 text-left transition cursor-pointer disabled:cursor-wait ${
+                          importLayout === id
+                            ? 'border-amber-400 dark:border-amber-500/60 bg-amber-50 dark:bg-amber-500/10 text-amber-900 dark:text-amber-200 ring-2 ring-amber-400/30'
+                            : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:border-amber-300 hover:text-slate-900 dark:hover:text-slate-200'
+                        }`}
+                      >
+                        <div className="text-xs font-semibold">{title}</div>
+                        <div className="text-[10px] opacity-75">{hint}</div>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="pt-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">
+                    2. Upload and analyze
+                  </p>
+                </fieldset>
+
+                <FloorplanImport
+                  layout={importLayout}
+                  zoneName={importSpaceName.trim()}
+                  onFileName={(n) => {
+                    if (importNameAuto) {
+                      suggestedNameRef.current = n
+                      setImportSpaceName(n)
+                    }
+                  }}
+                  onSuggestName={(n) => {
+                    if (importNameAuto && n) {
+                      suggestedNameRef.current = n
+                      setImportSpaceName(n)
+                    }
+                  }}
+                  onResult={handleImportResult}
+                  onBusy={setImportBusy}
                 />
-              </label>
-              <label className="block">
-                <span className="text-xs text-slate-700 dark:text-slate-300">Depth (m)</span>
-                <input
-                  type="number"
-                  min="4"
-                  max="250"
-                  value={depth}
-                  onChange={(e) => setDepth(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none"
-                />
-              </label>
+              </div>
+              )}
             </div>
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-2">
             <button
               type="button"
-              onClick={onClose}
-              className="rounded-xl bg-slate-100 dark:bg-slate-800 px-4 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+              onClick={handleClose}
+              disabled={importBusy}
+              className="rounded-xl bg-slate-100 dark:bg-slate-800 px-4 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer disabled:cursor-wait disabled:opacity-50"
             >
               Cancel
             </button>
-            <button
-              type="submit"
-              className="rounded-xl bg-amber-500 hover:bg-amber-400 px-5 py-2 text-xs font-semibold text-slate-950 transition cursor-pointer"
-            >
-              Create project
-            </button>
+            {!importing && (
+              <button
+                type="submit"
+                className="rounded-xl bg-amber-500 hover:bg-amber-400 px-5 py-2 text-xs font-semibold text-slate-950 transition cursor-pointer"
+              >
+                Create project
+              </button>
+            )}
           </div>
         </form>
       </div>

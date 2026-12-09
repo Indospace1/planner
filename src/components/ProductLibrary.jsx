@@ -42,7 +42,7 @@ export async function loadProductForPlanner(prod, currency = null) {
 }
 
 const chipClass = (on, small) =>
-  `shrink-0 rounded-full border px-2.5 ${small ? 'py-0.5 text-[10px]' : 'py-1 text-[11px]'} font-semibold transition cursor-pointer ${
+  `shrink-0 rounded-full border ${small ? 'px-2 py-0.5 text-[9.5px]' : 'px-2 py-0.5 text-[10px]'} font-semibold transition cursor-pointer ${
     on
       ? 'border-amber-500 bg-amber-500 text-slate-950'
       : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-amber-400 dark:hover:border-amber-500/50'
@@ -127,20 +127,20 @@ export default function ProductLibrary({ currency, onAddProduct }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="shrink-0 space-y-2.5 px-4 pb-3">
+      <div className="shrink-0 space-y-1.5 px-2.5 pb-2">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
           <input
             type="search"
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
             placeholder={`Search ${nameOfSlug}…`}
             aria-label="Search Triconville 3D products"
-            className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 py-2.5 pl-9 pr-3 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-amber-500 focus:outline-none"
+            className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 py-1.5 pl-8 pr-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-amber-500 focus:outline-none"
           />
         </div>
         {groups.length > 0 && (
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Category">
+          <div className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Category">
             {groups.map((g) => (
               <button key={g.id} type="button" className={chipClass(activeGroup?.id === g.id)} aria-pressed={activeGroup?.id === g.id} onClick={() => setSlug(g.slug)}>
                 {g.alias}
@@ -149,7 +149,7 @@ export default function ProductLibrary({ currency, onAddProduct }) {
           </div>
         )}
         {subCats.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 border-t border-slate-100 dark:border-slate-800/70 pt-2" role="group" aria-label="Sub-category">
+          <div className="flex items-center gap-1 overflow-x-auto border-t border-slate-100 dark:border-slate-800/70 pt-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Sub-category">
             {subCats.map((c) => (
               <button key={c.id || c.slug} type="button" className={chipClass(slug === c.slug, true)} aria-pressed={slug === c.slug} onClick={() => setSlug(c.slug)}>
                 {c.alias}
@@ -157,7 +157,7 @@ export default function ProductLibrary({ currency, onAddProduct }) {
             ))}
           </div>
         )}
-        <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400" aria-live="polite">
+        <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400" aria-live="polite">
           <span>
             {error ? "Products couldn't load" : loading && !items.length ? 'Loading 3D models…' : (
               <><span className="font-semibold text-slate-700 dark:text-slate-200">{items.length}</span> of {total} products</>
@@ -173,7 +173,7 @@ export default function ProductLibrary({ currency, onAddProduct }) {
         )}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+      <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-2.5">
         {error ? (
           <div className="rounded-xl border border-dashed border-rose-300 dark:border-rose-500/30 p-4 text-center text-[11px] text-rose-600 dark:text-rose-400">
             Products couldn't load. Check your connection, then try again.
@@ -182,12 +182,12 @@ export default function ProductLibrary({ currency, onAddProduct }) {
             </button>
           </div>
         ) : loading && !items.length ? (
-          <div className="grid grid-cols-3 gap-2.5" aria-hidden="true">
+          <div className="grid grid-cols-3 gap-1.5" aria-hidden="true">
             {Array.from({ length: 9 }, (_, i) => (
-              <div key={i} className="rounded-xl border border-slate-200 dark:border-slate-800 p-1.5">
-                <div className="aspect-square animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
-                <div className="mt-2 h-2.5 w-4/5 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
-                <div className="mt-1.5 h-2.5 w-1/2 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
+              <div key={i} className="rounded-lg border border-slate-200 dark:border-slate-800 p-1">
+                <div className="aspect-square animate-pulse rounded-md bg-slate-100 dark:bg-slate-800" />
+                <div className="mt-1.5 h-2 w-4/5 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
+                <div className="mt-1 h-2 w-1/2 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
               </div>
             ))}
           </div>
@@ -200,7 +200,7 @@ export default function ProductLibrary({ currency, onAddProduct }) {
           </div>
         ) : (
           <>
-            <div className={`grid grid-cols-3 gap-2.5 transition-opacity ${loading && page <= 1 ? 'opacity-50' : ''}`}>
+            <div className={`grid grid-cols-3 gap-1.5 transition-opacity ${loading && page <= 1 ? 'opacity-50' : ''}`}>
               {items.map((p) => {
                 const busy = addingSku === p.sku
                 const done = addedSku === p.sku
@@ -217,33 +217,33 @@ export default function ProductLibrary({ currency, onAddProduct }) {
                     onClick={() => handleAdd(p)}
                     disabled={Boolean(addingSku) && !busy}
                     title={`${p.name} · ${p.sku}`}
-                    className={`group relative flex flex-col rounded-xl border p-1.5 text-left transition cursor-pointer disabled:cursor-wait focus-visible:outline-2 focus-visible:outline-amber-500 ${
+                    className={`group relative flex flex-col rounded-lg border p-1 text-left transition cursor-pointer disabled:cursor-wait focus-visible:outline-2 focus-visible:outline-amber-500 ${
                       done
                         ? 'border-emerald-400 bg-emerald-50 dark:bg-emerald-500/10'
-                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/60 hover:-translate-y-0.5 hover:border-amber-400 hover:shadow-md dark:hover:border-amber-500/50'
+                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/60 hover:-translate-y-0.5 hover:border-amber-400 hover:shadow-sm dark:hover:border-amber-500/50'
                     }`}
                   >
-                    <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-lg bg-white dark:bg-slate-900">
+                    <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-white dark:bg-slate-900">
                       {p.featuredImage ? (
-                        <img src={p.featuredImage} alt="" loading="lazy" draggable={false} className="h-full w-full object-contain p-1.5 transition-transform duration-200 group-hover:scale-105" />
+                        <img src={p.featuredImage} alt="" loading="lazy" draggable={false} className="h-full w-full object-contain p-1 transition-transform duration-200 group-hover:scale-105" />
                       ) : (
-                        <Box className="h-7 w-7 text-slate-300 dark:text-slate-700" />
+                        <Box className="h-5 w-5 text-slate-300 dark:text-slate-700" />
                       )}
                       {!busy && !done && (
-                        <span className="absolute bottom-1.5 left-1/2 flex -translate-x-1/2 translate-y-1 items-center gap-0.5 rounded-full bg-amber-500 px-2.5 py-1 text-[10.5px] font-bold text-slate-950 opacity-0 shadow transition group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:opacity-100">
-                          <Plus className="h-3 w-3" /> Add
+                        <span className="absolute bottom-1 left-1/2 flex -translate-x-1/2 translate-y-1 items-center gap-0.5 rounded-full bg-amber-500 px-1.5 py-0.5 text-[9px] font-bold text-slate-950 opacity-0 shadow transition group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:opacity-100">
+                          <Plus className="h-2.5 w-2.5" /> Add
                         </span>
                       )}
                       {(busy || done) && (
                         <span className="absolute inset-0 flex items-center justify-center bg-white/70 dark:bg-slate-900/70">
-                          {busy ? <Loader2 className="h-5 w-5 animate-spin text-amber-500" /> : <Check className="h-5 w-5 text-emerald-600" />}
+                          {busy ? <Loader2 className="h-4 w-4 animate-spin text-amber-500" /> : <Check className="h-4 w-4 text-emerald-600" />}
                         </span>
                       )}
                     </div>
-                    <span className="mt-1.5 line-clamp-2 min-h-[1.9rem] px-0.5 text-[11.5px] font-semibold leading-tight text-slate-800 dark:text-slate-100">{p.name}</span>
-                    <span className="truncate px-0.5 text-[10.5px] text-slate-500 dark:text-slate-400">{p.sku}</span>
+                    <span className="mt-1 line-clamp-2 min-h-[1.5rem] px-0.5 text-[9.5px] font-semibold leading-tight text-slate-800 dark:text-slate-100">{p.name}</span>
+                    <span className="truncate px-0.5 text-[8.5px] text-slate-400 dark:text-slate-500">{p.sku}</span>
                     {p.unitPrice != null && (
-                      <span className="truncate px-0.5 text-[11.5px] font-bold text-emerald-600 dark:text-emerald-400">{formatCurrency(p.unitPrice, cur)}</span>
+                      <span className="truncate px-0.5 text-[9px] font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{formatCurrency(p.unitPrice, cur)}</span>
                     )}
                   </button>
                 )
