@@ -1062,13 +1062,33 @@ export default function App() {
       case 'ArrowRight':
       case 'ArrowUp':
       case 'ArrowDown': {
-        if (!item) return
-        e.preventDefault()
+        if (!activeSpace) return
         // 5 cm per press, 50 cm with Shift; kept inside the space.
         const step = e.shiftKey ? 0.5 : 0.05
         const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0
         const dz = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0
         const hw = activeSpace.width / 2, hd = activeSpace.depth / 2
+        if (!item) {
+          const el = selectedElement?.type === 'subfloor'
+            ? (activeSpace.subFloors || []).find((sf) => sf.id === selectedElement.id)
+            : selectedElement?.type === 'wall'
+              ? (activeSpace.walls || []).find((w) => w.id === selectedElement.id)
+              : null
+          const pts = el?.points || []
+          if (!pts.length) return
+          e.preventDefault()
+          // The whole shape moves; it stops where its first edge would leave the space.
+          const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1])
+          const mx = Math.max(-hw - Math.min(...xs), Math.min(hw - Math.max(...xs), dx))
+          const mz = Math.max(-hd - Math.min(...zs), Math.min(hd - Math.max(...zs), dz))
+          if (Math.abs(mx) < 1e-4 && Math.abs(mz) < 1e-4) return
+          const r = (v) => Number(v.toFixed(3))
+          const points = pts.map(([px, pz]) => [r(px + mx), r(pz + mz)])
+          if (selectedElement.type === 'subfloor') handleUpdateSubFloor(el.id, { points })
+          else handleUpdateWall(el.id, { points })
+          return
+        }
+        e.preventDefault()
         const x = Number(Math.min(hw, Math.max(-hw, (item.x || 0) + dx)).toFixed(2))
         const z = Number(Math.min(hd, Math.max(-hd, (item.z || 0) + dz)).toFixed(2))
         handleMoveItem(item.instanceId, x, z)
