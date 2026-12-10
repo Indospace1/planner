@@ -322,8 +322,8 @@ export default function CreateProjectModal({ isOpen, onCreateProject, onClose })
                     aria-label="Plan layout"
                   >
                     {[
-                      ['direct', 'One space', 'Whole plan as one space with its walls', Square],
-                      ['zone', 'Break apart space', 'Zone with one sub-space per room', LayoutGrid],
+                      ['direct', 'One Space', 'Whole plan as one space with its walls', Square],
+                      ['zone', 'Break apart Space', 'Zone with one sub-space per room', LayoutGrid],
                     ].map(([id, title, hint, Icon]) => (
                       <button
                         key={id}
