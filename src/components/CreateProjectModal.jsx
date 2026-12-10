@@ -107,7 +107,7 @@ export default function CreateProjectModal({ isOpen, onCreateProject, onClose })
             </div>
             <div>
               <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
-                Create new project
+                Create New Project
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 Name the project and its first space.
@@ -172,7 +172,7 @@ export default function CreateProjectModal({ isOpen, onCreateProject, onClose })
               <div className="flex items-center gap-2">
                 <span className="h-3.5 w-1 rounded-full bg-amber-500" aria-hidden="true" />
                 <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
-                  Starter floor space
+                  Starter Floor Space
                 </span>
               </div>
               <span className="text-[10px] text-slate-400 dark:text-slate-500">
@@ -214,7 +214,7 @@ export default function CreateProjectModal({ isOpen, onCreateProject, onClose })
                         : 'text-slate-700 dark:text-slate-300'
                     }`}
                   >
-                    Form
+                   Set Space
                   </span>
                   <span className="block truncate text-[10px] text-slate-500 dark:text-slate-400">
                     Set dimensions

@@ -1167,6 +1167,7 @@ export default function App() {
           activeSpace={activeSpace}
           productsMap={productsMap}
           floorMaterials={mockData.floorMaterials}
+          currency={authUser.currency}
           selectedItemId={selectedItemId}
           selectedElement={selectedElement}
           onSelectItem={handleSelectItem}
@@ -1262,6 +1263,7 @@ export default function App() {
         onNewProject={() => {
           setDemoPlannerError(null)
           setShowStartupModal(false)
+          setIsNewProjectOpen(true)
         }}
         onLoadDemoPlanner={handleLoadDemoPlanner}
       />

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Box, Copy, Palette, RotateCw, Trash2, X } from 'lucide-react'
 import { getResolvedSwatchesForItem, getSwatchDisplay } from '../utils/materialUtils'
+import { formatCurrency } from '../services/authService'
 import { variantEntriesOf } from './SwatchPopup'
 
 const FADE_MS = 200
@@ -19,6 +20,7 @@ const optionTitle = (key, option) =>
 export default function SelectedProductCard({
   item,
   product,
+  currency,
   hidden = false,
   onRotate,
   onConfigure,
@@ -134,6 +136,16 @@ export default function SelectedProductCard({
             )}
           </div>
           <div className="text-xs font-bold text-slate-900 dark:text-white leading-tight truncate">{pr.name}</div>
+          {pr.unitPrice != null && (
+            <div className="mt-0.5 text-[10.5px] font-bold tabular-nums text-emerald-600 dark:text-emerald-400 leading-tight truncate">
+              {formatCurrency(
+                pr.unitPrice,
+                pr.currencySymbol
+                  ? { cur_symbol: pr.currencySymbol, cur_code: pr.currencyCode }
+                  : currency
+              )}
+            </div>
+          )}
           {finishes.length === 0 && (
             <div className="text-[10px] text-slate-500 dark:text-slate-400">
               {pr.isConfiguratorLoaded ? 'Standard finish' : 'Loading finishes…'}
