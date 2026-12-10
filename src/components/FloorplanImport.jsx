@@ -26,7 +26,7 @@ function planName(analysis, subSpaces) {
 
 const areaOf = (s) => (s.floorPolygon ? computePolygonArea(s.floorPolygon) : s.width * s.depth)
 
-export default function FloorplanImport({ layout, zoneName, onFileName, onSuggestName, onResult, onBusy }) {
+export default function FloorplanImport({ layout, zoneName, compact = false, onFileName, onSuggestName, onResult, onBusy }) {
   const [drawing, setDrawing] = useState(null) // { canvas, preview, fileName }
   const [busy, setBusyState] = useState(false)
   const [progress, setProgress] = useState('')
@@ -111,9 +111,9 @@ export default function FloorplanImport({ layout, zoneName, onFileName, onSugges
   const subs = direct ? [result.space] : result?.space.subSpaces || []
 
   return (
-    <div className="space-y-3">
+    <div className={compact ? 'space-y-2' : 'space-y-3'}>
       <label
-        className={`flex min-h-36 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed transition ${
+        className={`flex ${compact ? 'min-h-26' : 'min-h-36'} cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed transition ${
           drawing
             ? 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950'
             : 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 hover:border-amber-400'
@@ -130,12 +130,14 @@ export default function FloorplanImport({ layout, zoneName, onFileName, onSugges
           }}
         />
         {drawing ? (
-          <img src={drawing.preview} alt={`Preview of ${drawing.fileName}`} className="max-h-48 w-full object-contain" />
+          <img src={drawing.preview} alt={`Preview of ${drawing.fileName}`} className={`${compact ? 'max-h-36' : 'max-h-48'} w-full object-contain`} />
         ) : (
-          <div className="flex flex-col items-center gap-1.5 p-5 text-center">
-            <Upload className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+          <div className={`flex flex-col items-center ${compact ? 'gap-1 p-3' : 'gap-1.5 p-5'} text-center`}>
+            <Upload className={`${compact ? 'h-4 w-4' : 'h-5 w-5'} text-amber-600 dark:text-amber-400`} />
             <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Choose a floor plan image or PDF</span>
-            <span className="text-[10px] text-slate-500 dark:text-slate-400">PNG, JPG or the first page of a PDF</span>
+            <span className="text-[10px] text-slate-500 dark:text-slate-400">
+              {compact ? 'PNG, JPG or PDF · Clear walls & dimensions' : 'PNG, JPG or the first page of a PDF'}
+            </span>
           </div>
         )}
       </label>
@@ -160,7 +162,7 @@ export default function FloorplanImport({ layout, zoneName, onFileName, onSugges
       ) : null}
       {!layout ? (
         <p className="text-[10px] font-medium text-amber-700 dark:text-amber-300">Choose how to add the plan above before analyzing.</p>
-      ) : !drawing ? (
+      ) : !drawing && !compact ? (
         <p className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">
           Works best with clear walls, room names and at least two printed dimensions, which set the real scale.
         </p>

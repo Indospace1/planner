@@ -87,7 +87,7 @@ export default function StartupModal({
                 )}
               </div>
               <div className="mt-3 font-display text-sm font-bold text-slate-900 dark:text-white">
-                {loadingDemo ? 'Loading demo…' : 'Rio Demo Project'}
+                {loadingDemo ? 'Loading demo…' : 'Demo Project'}
               </div>
               <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
                 Load sample hospitality projects &amp; 3D layouts from{' '}
