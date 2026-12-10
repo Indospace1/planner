@@ -1,7 +1,7 @@
 {
   "format": "tricov-space-planner",
   "version": "1.0",
-  "savedAt": "2026-12-10T08:44:35.799Z",
+  "savedAt": "2026-12-10T08:47:35.759Z",
   "selectedProjectId": "proj-sheraton-dubai",
   "selectedSpaceId": "sub-president-suite",
   "floorMaterials": [
@@ -6473,7 +6473,7 @@
                 {
                   "instanceId": "furn-mx5wrx8i-6",
                   "productId": "MAR-DB",
-                  "x": -2.015,
+                  "x": -2.61,
                   "y": 0,
                   "z": -2.9,
                   "rotation": 0,
@@ -6500,9 +6500,9 @@
                 {
                   "instanceId": "furn-mx5wrx8i-7",
                   "productId": "MAR-DB",
-                  "x": 2.622,
+                  "x": 2.12,
                   "y": 0,
-                  "z": -2.873,
+                  "z": -2.87,
                   "rotation": 0,
                   "color": "#ffffff",
                   "swatches": {
