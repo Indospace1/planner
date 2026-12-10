@@ -677,7 +677,20 @@ export default function SpaceCanvas3D({
     c.update() // nothing left to apply: the camera stays put
     c.enableDamping = damping
   }
+  // Turns the controls back on when a product, rotate or node drag ends. freezeCamera() switches them off directly,
+  // and the <OrbitControls enabled> prop cannot be relied on to switch them back: on a quick click the drag state goes
+  // on and off within one render, the prop stays true -> true, React writes nothing, and the camera stayed locked
+  // until some later render (e.g. clicking the product panel).
+  const releaseCamera = () => {
+    const c = controlsRef.current
+    if (c) c.enabled = true
+  }
   const [draggingNode, setDraggingNode] = useState(null) // null | { kind: 'draft', index } | { kind: 'subfloor', subFloorId, index }
+  // Backstop: whenever no drag is active, the camera must be free.
+  const anyDrag = Boolean(draggingId || draggingNode)
+  useEffect(() => {
+    if (!anyDrag) releaseCamera()
+  })
   const draftPointsRef = useRef([])
   const drawNoticeTimerRef = useRef(null)
   const justDraggedRef = useRef(false)
@@ -974,6 +987,7 @@ export default function SpaceCanvas3D({
         invalidateRef.current?.()
       }
       setDraggingId(null)
+      releaseCamera()
       document.body.style.cursor = 'auto'
       window.setTimeout(() => { justDraggedRef.current = false }, 0)
     }
@@ -1053,6 +1067,7 @@ export default function SpaceCanvas3D({
         invalidateRef.current?.()
       }
       setDraggingId(null)
+      releaseCamera()
       document.body.style.cursor = 'auto'
       window.setTimeout(() => { justDraggedRef.current = false }, 0)
     }
@@ -1108,6 +1123,7 @@ export default function SpaceCanvas3D({
     if (draggingId || draggingNode) {
       setDraggingId(null)
       setDraggingNode(null)
+      releaseCamera()
       document.body.style.cursor = 'auto'
       window.setTimeout(() => {
         justDraggedRef.current = false
