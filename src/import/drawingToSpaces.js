@@ -164,7 +164,11 @@ export function drawingToSpaces(plan, { name = 'Imported floor plan', underlay =
     ? {
         wallHeight: r2(plan.wallHeight || 2.7),
         walls: plan.walls.map((w) => ({ a: { ...w.a }, b: { ...w.b }, thickness: w.thickness || 0.15, ...(w.kind && { kind: w.kind }) })),
-        openings: (plan.openings || []).map((o) => ({ wall: o.wall, t: o.t, width: o.width, type: o.type === 'window' ? 'window' : 'door' })),
+        openings: (plan.openings || []).map((o) => ({
+          wall: o.wall, t: o.t, width: o.width, type: o.type === 'window' ? 'window' : 'door',
+          ...(o.sill != null && { sill: o.sill }),
+          ...(o.height != null && { height: o.height }),
+        })),
       }
     : null
 
@@ -184,33 +188,23 @@ export function drawingToSpaces(plan, { name = 'Imported floor plan', underlay =
 // ── One direct space ──
 // The same drawing as a single space (no sub-spaces): the floor is the box around everything drawn, the walls
 // become the room's own walls (centered like every space), and rooms or outdoor areas whose finish differs from
-// the main floor become sub-floors so they still show. Room walls have no openings, so doors are left as gaps and
-// each window keeps a low wall under its sill.
+// the main floor become sub-floors so they still show. Each drawn wall stays whole and keeps its doors and windows
+// as openings ({ seg: 0, t, width, type }), which the room's 3D view cuts as real holes.
 
 const WALL_FINISH = { solid: 'wall-plaster-white', railing: 'wall-wpc-charcoal', fence: 'wall-wpc-teak', glass: 'curtain-clear' }
 
-// A wall (drawing meters) cut at its openings: [{ a, b, height }] pieces, a and b in meters along the wall.
-function wallPieces(w, wi, openings, height) {
-  const len = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y)
-  const cuts = openings
+// The doors and windows on drawing wall wi, as room-wall openings on its only piece.
+function wallOpenings(wi, openings) {
+  return openings
     .filter((o) => o.wall === wi)
-    .map((o) => {
-      const spec = OPENING[o.type] || OPENING.door
-      const half = Math.min(o.width || spec.width, len - 0.1) / 2
-      const c = Math.min(Math.max(o.t * len, half + 0.05), len - half - 0.05)
-      return { from: c - half, to: c + half, type: o.type, sill: spec.sill }
-    })
-    .filter((c) => c.to - c.from > 0.1)
-    .sort((p, q) => p.from - q.from)
-  const out = []
-  let at = 0
-  cuts.forEach((c) => {
-    if (c.from > at + 0.02) out.push({ a: at, b: c.from, height })
-    if (c.type === 'window' && c.sill > 0.1) out.push({ a: c.from, b: c.to, height: c.sill, window: true })
-    at = Math.max(at, c.to)
-  })
-  if (len > at + 0.02) out.push({ a: at, b: len, height })
-  return out
+    .map((o) => ({
+      seg: 0,
+      t: o.t,
+      width: o.width || (OPENING[o.type] || OPENING.door).width,
+      type: o.type === 'window' ? 'window' : 'door',
+      ...(o.sill != null && { sill: o.sill }),
+      ...(o.height != null && { height: o.height }),
+    }))
 }
 
 export function drawingToDirectSpace(plan, { name = 'Imported floor plan', underlay = null } = {}) {
@@ -269,28 +263,26 @@ export function drawingToDirectSpace(plan, { name = 'Imported floor plan', under
     const height = edge ? edge.height : wallHeight
     const len = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y)
     if (len < 0.05) return
-    const ux = (w.b.x - w.a.x) / len, uy = (w.b.y - w.a.y) / len
-    const at = (m) => ({ x: w.a.x + ux * m, y: w.a.y + uy * m })
-    const pieces = edge ? [{ a: 0, b: len, height }] : wallPieces(w, wi, openings, height)
-    pieces.forEach((piece) => {
-      spaceWalls.push({
-        id: uid('wall'),
-        name: `${piece.window ? 'Under window' : edge ? kind[0].toUpperCase() + kind.slice(1) : 'Wall'} ${spaceWalls.length + 1}`,
-        points: [local(at(piece.a)), local(at(piece.b))],
-        material: WALL_FINISH[kind] || WALL_FINISH.solid,
-        height: r2(piece.height),
-        thickness: r2(edge ? Math.max(edge.thickness, 0.05) : w.thickness || 0.15),
-      })
+    const wallOpens = edge ? [] : wallOpenings(wi, openings)
+    spaceWalls.push({
+      id: uid('wall'),
+      name: `${edge ? kind[0].toUpperCase() + kind.slice(1) : 'Wall'} ${spaceWalls.length + 1}`,
+      points: [local(w.a), local(w.b)],
+      material: WALL_FINISH[kind] || WALL_FINISH.solid,
+      height: r2(height),
+      thickness: r2(edge ? Math.max(edge.thickness, 0.05) : w.thickness || 0.15),
+      ...(wallOpens.length && { openings: wallOpens }),
     })
   })
 
-  const doors = openings.filter((o) => o.type !== 'window').length
-  const windows = openings.length - doors
+  const placed = spaceWalls.flatMap((w) => w.openings || [])
+  const doors = placed.filter((o) => o.type !== 'window').length
+  const windows = placed.length - doors
   const report = [
     `One space of ${r2(box.w)} × ${r2(box.d)} m (the box around everything drawn).`,
     walls.length
-      ? `${spaceWalls.length} wall pieces${doors ? `; ${doors === 1 ? '1 door' : `${doors} doors`} left open` : ''}${
-          windows ? `; ${windows === 1 ? '1 window' : `${windows} windows`} as a low wall under the sill` : ''
+      ? `${spaceWalls.length} walls${doors ? `, ${doors === 1 ? '1 door' : `${doors} doors`}` : ''}${
+          windows ? `, ${windows === 1 ? '1 window' : `${windows} windows`}` : ''
         }.`
       : '',
     subFloors.length ? `${subFloors.length} ${subFloors.length === 1 ? 'room or outdoor area' : 'rooms or outdoor areas'} with their own finish became sub-floors.` : '',
