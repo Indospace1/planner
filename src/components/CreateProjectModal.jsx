@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react'
-import { Building2, Ruler, ScanLine, X } from 'lucide-react'
+import { Building2, LayoutGrid, Ruler, ScanLine, Square, X } from 'lucide-react'
 import FloorplanImport from './FloorplanImport'
 
 export default function CreateProjectModal({ isOpen, onCreateProject, onClose }) {
@@ -7,7 +7,7 @@ export default function CreateProjectModal({ isOpen, onCreateProject, onClose })
   const [client, setClient] = useState('')
   const [location, setLocation] = useState('')
   const [starterMode, setStarterMode] = useState('manual') // 'manual' | 'import'
-  const [initialSpaceName, setInitialSpaceName] = useState('Main Hall')
+  const [initialSpaceName, setInitialSpaceName] = useState('First Floor')
   const [width, setWidth] = useState(20)
   const [depth, setDepth] = useState(14)
 
@@ -15,6 +15,7 @@ export default function CreateProjectModal({ isOpen, onCreateProject, onClose })
   const [importSpaceName, setImportSpaceName] = useState('')
   const [importNameAuto, setImportNameAuto] = useState(true)
   const [importLayout, setImportLayout] = useState('direct') // 'direct' | 'zone'
+  const [hasImportFile, setHasImportFile] = useState(false)
   const [importBusy, setImportBusy] = useState(false)
   const suggestedNameRef = useRef('')
 
@@ -26,6 +27,7 @@ export default function CreateProjectModal({ isOpen, onCreateProject, onClose })
     setImportSpaceName('')
     setImportNameAuto(true)
     setImportLayout('direct')
+    setHasImportFile(false)
     setImportBusy(false)
     suggestedNameRef.current = ''
   }
@@ -35,7 +37,7 @@ export default function CreateProjectModal({ isOpen, onCreateProject, onClose })
     setClient('')
     setLocation('')
     setStarterMode('manual')
-    setInitialSpaceName('Main Hall')
+    setInitialSpaceName('First Floor')
     setWidth(20)
     setDepth(14)
     resetImport()
@@ -86,7 +88,7 @@ export default function CreateProjectModal({ isOpen, onCreateProject, onClose })
       name: name.trim(),
       client: client.trim() || 'Private Hospitality Client',
       location: location.trim() || 'Dubai, UAE',
-      initialSpaceName: initialSpaceName.trim() || 'Main Hall',
+      initialSpaceName: initialSpaceName.trim() || 'First Floor',
       width: Math.max(4, Number(width) || 20),
       depth: Math.max(4, Number(depth) || 14),
     })
@@ -105,7 +107,7 @@ export default function CreateProjectModal({ isOpen, onCreateProject, onClose })
             </div>
             <div>
               <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
-                Create new project
+                Create New Project
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 Name the project and its first space.
@@ -170,7 +172,7 @@ export default function CreateProjectModal({ isOpen, onCreateProject, onClose })
               <div className="flex items-center gap-2">
                 <span className="h-3.5 w-1 rounded-full bg-amber-500" aria-hidden="true" />
                 <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
-                  Starter floor space
+                  Starter Floor Space
                 </span>
               </div>
               <span className="text-[10px] text-slate-400 dark:text-slate-500">
@@ -212,7 +214,7 @@ export default function CreateProjectModal({ isOpen, onCreateProject, onClose })
                         : 'text-slate-700 dark:text-slate-300'
                     }`}
                   >
-                    Form
+                   Set Space
                   </span>
                   <span className="block truncate text-[10px] text-slate-500 dark:text-slate-400">
                     Set dimensions
@@ -312,58 +314,61 @@ export default function CreateProjectModal({ isOpen, onCreateProject, onClose })
                 </div>
               </>
             ) : (
-              <div className="space-y-3">
-                <label className="block">
-                  <span className="text-xs text-slate-700 dark:text-slate-300">
-                    Space name
-                  </span>
-                  <input
-                    type="text"
-                    placeholder="Auto-filled from floor plan"
-                    value={importSpaceName}
-                    onChange={(e) => {
-                      setImportSpaceName(e.target.value)
-                      setImportNameAuto(!e.target.value.trim())
-                    }}
-                    className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-amber-500 focus:outline-none"
-                  />
-                </label>
-
-                <fieldset className="space-y-1.5" disabled={importBusy}>
-                  <legend className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                    1. How should this plan be added?
-                  </legend>
-                  <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Plan layout">
+              <div className="space-y-2">
+                <fieldset disabled={importBusy}>
+                  <div
+                    className="grid grid-cols-2 gap-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100/80 dark:bg-slate-900 p-0.5"
+                    role="radiogroup"
+                    aria-label="Plan layout"
+                  >
                     {[
-                      ['direct', 'One direct space', 'The whole plan as one space, with its walls'],
-                      ['zone', 'Break into sub-spaces', 'A zone with one space per room and outdoor area'],
-                    ].map(([id, title, hint]) => (
+                      ['direct', 'One space', 'Whole plan as one space with its walls', Square],
+                      ['zone', 'Break apart space', 'Zone with one sub-space per room', LayoutGrid],
+                    ].map(([id, title, hint, Icon]) => (
                       <button
                         key={id}
                         type="button"
                         role="radio"
                         aria-checked={importLayout === id}
+                        title={hint}
                         onClick={() => setImportLayout(id)}
-                        className={`rounded-xl border p-2.5 text-left transition cursor-pointer disabled:cursor-wait ${
+                        className={`flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-semibold transition cursor-pointer disabled:cursor-wait ${
                           importLayout === id
-                            ? 'border-amber-400 dark:border-amber-500/60 bg-amber-50 dark:bg-amber-500/10 text-amber-900 dark:text-amber-200 ring-2 ring-amber-400/30'
-                            : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:border-amber-300 hover:text-slate-900 dark:hover:text-slate-200'
+                            ? 'bg-white dark:bg-slate-800 text-amber-800 dark:text-amber-300 shadow-xs ring-1 ring-amber-400/50 dark:ring-amber-500/40'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                         }`}
                       >
-                        <div className="text-xs font-semibold">{title}</div>
-                        <div className="text-[10px] opacity-75">{hint}</div>
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <span>{title}</span>
                       </button>
                     ))}
                   </div>
-                  <p className="pt-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">
-                    2. Upload and analyze
-                  </p>
                 </fieldset>
 
+                {hasImportFile && (
+                  <label className="block">
+                    <span className="text-[11px] text-slate-600 dark:text-slate-400">
+                      Space name <span className="opacity-60">(optional)</span>
+                    </span>
+                    <input
+                      type="text"
+                      placeholder="Auto-filled from floor plan"
+                      value={importSpaceName}
+                      onChange={(e) => {
+                        setImportSpaceName(e.target.value)
+                        setImportNameAuto(!e.target.value.trim())
+                      }}
+                      className="mt-0.5 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-amber-500 focus:outline-none"
+                    />
+                  </label>
+                )}
+
                 <FloorplanImport
+                  compact
                   layout={importLayout}
                   zoneName={importSpaceName.trim()}
                   onFileName={(n) => {
+                    setHasImportFile(true)
                     if (importNameAuto) {
                       suggestedNameRef.current = n
                       setImportSpaceName(n)

@@ -767,6 +767,7 @@ export default function SpaceCanvas3D({
   activeSpace,
   productsMap,
   floorMaterials,
+  currency,
   selectedItemId,
   selectedElement,
   onSelectItem,
@@ -1885,7 +1886,7 @@ export default function SpaceCanvas3D({
       {/* Selected product and its current finishes (bottom-right, fades in/out with the selection) */}
       {(() => {
         const sel = selectedItemId ? items.find((i) => i.instanceId === selectedItemId) : null
-        return <SelectedProductCard item={sel} product={sel ? productsMap[sel.productId] : null} hidden={isDrawMode}
+        return <SelectedProductCard item={sel} product={sel ? productsMap[sel.productId] : null} currency={currency} hidden={isDrawMode}
             onRotate={onRotateItem ? (id, rotation) => onRotateItem(id, { rotation: Number(rotation.toFixed(4)) }) : undefined}
             onConfigure={onChangeItemSwatch ? (id, rect) => {
               // Toggle the finish pop-up beside the product on screen (same pop-up as right-click); if the product is
