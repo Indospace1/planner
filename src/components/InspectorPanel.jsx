@@ -4,9 +4,8 @@ import {
   ChevronDown,
   Layers,
   LayoutGrid,
+  Pencil,
   Plus,
-  Trash2,
-  X,
 } from 'lucide-react'
 import { computePolygonArea } from '../utils/spaceUtils'
 import {
@@ -39,6 +38,7 @@ export default function InspectorPanel({
   onDeleteSubFloor,
   onUpdateWall,
   onDeleteWall,
+  onOpenEditSpace,
   openLibrarySignal,
   onAddProduct,
 }) {
@@ -91,7 +91,6 @@ export default function InspectorPanel({
   const [productTab, setProductTab] = useState(null)
 
   // Collapsible right-sidebar sections
-  const [spaceOpen, setSpaceOpen] = useState(true)
   const [floorWallOpen, setFloorWallOpen] = useState(true)
   const [productsOpen, setProductsOpen] = useState(true)
 
@@ -130,21 +129,12 @@ export default function InspectorPanel({
       ? walls.find((w) => w.id === selectedElement.id) || null
       : null
 
-  const getWallLength = (wall) => {
-    const pts = wall?.points || []
-    let total = 0
-    for (let i = 0; i < pts.length - 1; i++) {
-      total += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1])
-    }
-    return total
-  }
-
   return (
     <aside className="flex w-80 shrink-0 flex-col border-l border-slate-200 dark:border-slate-800/90 bg-white dark:bg-slate-950/90 overflow-hidden transition-colors duration-200 ease-out">
 
       {/* Right-sidebar collapsible sections: Selected Space, Floor & Wall, Products in this space */}
       <div className="flex flex-1 min-h-0 flex-col gap-2.5 p-3 overflow-y-auto">
-        {/* 1. Selected Space Container (includes Dimensions & Units) */}
+        {/* 1. Selected Space Card (static) */}
         {(() => {
             const activeFloorMat = findFloorMaterial(
               activeSpace.floorMaterial,
@@ -155,150 +145,64 @@ export default function InspectorPanel({
               ? Math.round(computePolygonArea(activeSpace.floorPolygon))
               : activeSpace.width * activeSpace.depth
             return (
-              <section className="shrink-0 overflow-hidden rounded-2xl border border-amber-300/90 dark:border-amber-500/40 bg-amber-50/55 dark:bg-amber-500/10 shadow-xs transition-all duration-200 hover:border-amber-400 dark:hover:border-amber-400/70 hover:shadow-md hover:shadow-amber-500/10">
-                <button
-                  type="button"
-                  onClick={() => setSpaceOpen((v) => !v)}
-                  aria-expanded={spaceOpen}
-                  className={`group flex w-full items-center justify-between gap-2 bg-gradient-to-r from-amber-100/85 via-amber-100/55 to-amber-50/40 dark:from-amber-500/20 dark:via-amber-500/12 dark:to-amber-500/5 hover:from-amber-200/75 hover:via-amber-100/75 hover:to-amber-100/50 dark:hover:from-amber-500/30 dark:hover:via-amber-500/20 dark:hover:to-amber-500/10 px-3 py-2 text-left transition-all duration-200 cursor-pointer ${
-                    spaceOpen ? 'border-b border-amber-200/75 dark:border-amber-500/20' : ''
-                  }`}
-                >
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500 shadow-[0_0_0_3px_rgba(245,158,11,0.2)] transition-transform duration-200 group-hover:scale-125" />
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-amber-900 dark:text-amber-300 transition-colors group-hover:text-amber-950 dark:group-hover:text-amber-200">
-                      Selected space
-                    </span>
-                    {!spaceOpen && (
-                      <span className="truncate text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-                        · {activeSpace.name}
-                      </span>
-                    )}
-                  </span>
-                  <span className="flex shrink-0 items-center gap-1.5">
-                    {activeSpace.multiplier > 1 ? (
-                      <span className="rounded-md bg-amber-500/15 dark:bg-amber-500/25 border border-amber-400/60 dark:border-amber-500/40 px-1.5 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-200">
-                        ×{activeSpace.multiplier} Units
-                      </span>
-                    ) : (
-                      <span className="text-[10px] font-bold text-amber-800 dark:text-amber-300">
-                        {areaSqm.toLocaleString()} m²
-                      </span>
-                    )}
-                    <span className="flex h-5 w-5 items-center justify-center rounded-md transition-colors duration-200 group-hover:bg-amber-200/70 dark:group-hover:bg-amber-500/25">
-                      <ChevronDown
-                        className={`h-3.5 w-3.5 text-amber-700 dark:text-amber-300 transition-transform duration-200 ${
-                          spaceOpen ? 'rotate-180' : ''
-                        }`}
-                      />
-                    </span>
-                  </span>
-                </button>
-
-                <div
-                  className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
-                    spaceOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
-                  }`}
-                >
-                  <div className="overflow-hidden">
-                    <div className="p-3 space-y-3">
-                    {/* Space Identity */}
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white dark:text-slate-950 shadow-xs">
-                        <LayoutGrid className="h-4 w-4" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        {parentSpace && (
-                          <div className="text-[10px] font-semibold text-amber-700/80 dark:text-amber-300/80 truncate">
-                            {parentSpace.name} ›
-                          </div>
-                        )}
-                        <div className="font-display text-sm font-bold text-slate-900 dark:text-white leading-tight truncate">
-                          {activeSpace.name}
+              <section className="shrink-0 overflow-hidden rounded-2xl border border-amber-300/90 dark:border-amber-500/40 bg-amber-50/55 dark:bg-amber-500/10 p-3 shadow-xs transition-all duration-200 hover:border-amber-400 dark:hover:border-amber-400/70 hover:shadow-md hover:shadow-amber-500/10">
+                {/* Space Identity */}
+                <div className="flex items-start justify-between gap-2 min-w-0">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white dark:text-slate-950 shadow-xs">
+                      <LayoutGrid className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      {parentSpace && (
+                        <div className="text-[10px] font-semibold text-amber-700/80 dark:text-amber-300/80 truncate">
+                          {parentSpace.name} ›
                         </div>
+                      )}
+                      <div className="font-display text-sm font-bold text-slate-900 dark:text-white leading-tight truncate">
+                        {activeSpace.name}
                       </div>
-                    </div>
-
-                    {/* Space Metadata Pills */}
-                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-600 dark:text-slate-300">
-                      <span className="inline-flex items-center gap-1 rounded-md bg-white/90 dark:bg-slate-900/90 border border-amber-200/80 dark:border-slate-700/80 px-2 py-0.5 font-semibold text-slate-800 dark:text-slate-200">
-                        {activeSpace.width}m × {activeSpace.depth}m · {areaSqm.toLocaleString()} m²
-                      </span>
-                      {activeFloorMat && (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-white/90 dark:bg-slate-900/90 border border-slate-200/90 dark:border-slate-700/80 px-2 py-0.5 font-medium">
-                          <span
-                            className="h-2.5 w-2.5 rounded-full border border-slate-400/50"
-                            style={getMaterialSwatchStyle(activeFloorMat)}
-                          />
-                          {activeFloorMat.name}
-                        </span>
-                      )}
-                      <span className="inline-flex items-center rounded-md bg-white/90 dark:bg-slate-900/90 border border-slate-200/90 dark:border-slate-700/80 px-2 py-0.5 font-medium">
-                        {itemCount} {itemCount === 1 ? 'item' : 'items'}
-                      </span>
-                      {activeSpace.floorPolygon && (
-                        <span className="inline-flex items-center rounded-md bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 px-2 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
-                          Custom floor
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Dimensions & Units inside Selected Space */}
-                    <div className="grid grid-cols-3 gap-2 border-t border-amber-200/75 dark:border-amber-500/20 pt-2.5">
-                      <label className="block">
-                        <span className="text-[10px] font-medium text-amber-900/75 dark:text-amber-200/80">
-                          Width (m)
-                        </span>
-                        <input
-                          type="number"
-                          min="3"
-                          max="300"
-                          value={activeSpace.width}
-                          onChange={(e) =>
-                            onUpdateSpaceProps({
-                              width: Math.max(3, Number(e.target.value) || 3),
-                            })
-                          }
-                          className="mt-1 w-full rounded-lg border border-amber-200/90 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 px-2 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:border-amber-500 focus:outline-none"
-                        />
-                      </label>
-                      <label className="block">
-                        <span className="text-[10px] font-medium text-amber-900/75 dark:text-amber-200/80">
-                          Depth (m)
-                        </span>
-                        <input
-                          type="number"
-                          min="3"
-                          max="300"
-                          value={activeSpace.depth}
-                          onChange={(e) =>
-                            onUpdateSpaceProps({
-                              depth: Math.max(3, Number(e.target.value) || 3),
-                            })
-                          }
-                          className="mt-1 w-full rounded-lg border border-amber-200/90 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 px-2 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:border-amber-500 focus:outline-none"
-                        />
-                      </label>
-                      <label className="block">
-                        <span className="text-[10px] font-medium text-amber-900/75 dark:text-amber-200/80">
-                          Units (×)
-                        </span>
-                        <input
-                          type="number"
-                          min="1"
-                          max="500"
-                          value={activeSpace.multiplier || 1}
-                          onChange={(e) =>
-                            onUpdateSpaceProps({
-                              multiplier: Math.max(1, parseInt(e.target.value, 10) || 1),
-                            })
-                          }
-                          className="mt-1 w-full rounded-lg border border-amber-200/90 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 px-2 py-1.5 text-xs text-amber-700 dark:text-amber-300 font-semibold focus:border-amber-500 focus:outline-none"
-                        />
-                      </label>
-                    </div>
                     </div>
                   </div>
+                  {onOpenEditSpace && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenEditSpace(activeSpace)}
+                      title={`Edit ${activeSpace.name}`}
+                      aria-label={`Edit ${activeSpace.name}`}
+                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-amber-200/80 dark:border-amber-500/30 bg-white/80 dark:bg-slate-900/80 text-amber-700 dark:text-amber-300 hover:border-amber-400 hover:bg-amber-500 hover:text-white dark:hover:text-slate-950 transition shadow-2xs cursor-pointer"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Space Metadata Pills */}
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[10px] text-slate-600 dark:text-slate-300">
+                  <span className="inline-flex items-center gap-1 rounded-md bg-white/90 dark:bg-slate-900/90 border border-amber-200/80 dark:border-slate-700/80 px-2 py-0.5 font-semibold text-slate-800 dark:text-slate-200">
+                    {activeSpace.width}m × {activeSpace.depth}m · {areaSqm.toLocaleString()} m²
+                  </span>
+                  {activeFloorMat && (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-white/90 dark:bg-slate-900/90 border border-slate-200/90 dark:border-slate-700/80 px-2 py-0.5 font-medium">
+                      <span
+                        className="h-2.5 w-2.5 rounded-full border border-slate-400/50"
+                        style={getMaterialSwatchStyle(activeFloorMat)}
+                      />
+                      {activeFloorMat.name}
+                    </span>
+                  )}
+                  <span className="inline-flex items-center rounded-md bg-white/90 dark:bg-slate-900/90 border border-slate-200/90 dark:border-slate-700/80 px-2 py-0.5 font-medium">
+                    {itemCount} {itemCount === 1 ? 'item' : 'items'}
+                  </span>
+                  {activeSpace.multiplier > 1 && (
+                    <span className="inline-flex items-center rounded-md bg-amber-500/15 dark:bg-amber-500/25 border border-amber-400/60 dark:border-amber-500/40 px-2 py-0.5 font-bold text-amber-900 dark:text-amber-200">
+                      ×{activeSpace.multiplier} Units
+                    </span>
+                  )}
+                  {activeSpace.floorPolygon && (
+                    <span className="inline-flex items-center rounded-md bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 px-2 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
+                      Custom floor
+                    </span>
+                  )}
                 </div>
               </section>
             )
@@ -363,110 +267,6 @@ export default function InspectorPanel({
                 >
                   <div className="overflow-hidden">
                     <div className="p-3 space-y-2.5">
-                    {/* Highlighted Selected Drawn Sub-Floor or Wall Control Bar */}
-                    {(selectedSubFloor || selectedWall) && (
-                      <div className="rounded-xl border border-amber-300/90 dark:border-amber-500/45 bg-amber-50/80 dark:bg-amber-500/10 p-2.5 space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" />
-                              <span className="text-xs font-bold text-amber-950 dark:text-amber-200 truncate">
-                                {selectedSubFloor ? selectedSubFloor.name : selectedWall.name}
-                              </span>
-                            </div>
-                            <div className="text-[10px] text-amber-800/80 dark:text-amber-300/80">
-                              {selectedSubFloor
-                                ? `${Math.round(computePolygonArea(selectedSubFloor.points))} m² · Click any Floor material below`
-                                : `${getWallLength(selectedWall).toFixed(1)}m length · Click any Wall material below`}
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                selectedSubFloor
-                                  ? onDeleteSubFloor(selectedSubFloor.id)
-                                  : onDeleteWall(selectedWall.id)
-                              }
-                              title="Delete selected element"
-                              aria-label="Delete selected element"
-                              className="inline-flex h-6 w-6 items-center justify-center rounded-lg border border-rose-200 dark:border-rose-500/35 bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 text-rose-600 dark:text-rose-300 transition cursor-pointer"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => onSelectElement && onSelectElement(null)}
-                              title="Back to main space"
-                              aria-label="Back to main space"
-                              className="inline-flex h-6 w-6 items-center justify-center rounded-lg border border-amber-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
-                            >
-                              <X className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </div>
-
-                        {selectedSubFloor && (
-                          <div className="flex items-center justify-between gap-2 pt-1 border-t border-amber-200/70 dark:border-amber-500/20">
-                            <span className="text-[10px] font-semibold text-amber-900/80 dark:text-amber-300/90">
-                              Elevation (cm)
-                            </span>
-                            <input
-                              type="number"
-                              min="2"
-                              max="60"
-                              step="2"
-                              value={Math.round((selectedSubFloor.elevation ?? 0.06) * 100)}
-                              onChange={(e) => {
-                                const cm = Math.max(2, Math.min(60, Number(e.target.value) || 6))
-                                onUpdateSubFloor(selectedSubFloor.id, { elevation: cm / 100 })
-                              }}
-                              className="w-16 rounded-md border border-amber-300/80 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-0.5 text-[11px] font-semibold text-slate-900 dark:text-slate-100 focus:border-amber-500 focus:outline-none"
-                            />
-                          </div>
-                        )}
-
-                        {selectedWall && (
-                          <div className="grid grid-cols-2 gap-2 pt-1.5 border-t border-amber-200/70 dark:border-amber-500/20">
-                            <label className="block">
-                              <span className="text-[10px] font-semibold text-amber-900/80 dark:text-amber-300/90">
-                                Height (m)
-                              </span>
-                              <input
-                                type="number"
-                                min="0.5"
-                                max="8"
-                                step="0.1"
-                                value={selectedWall.height ?? 3.0}
-                                onChange={(e) => {
-                                  const h = Math.max(0.5, Math.min(8, Number(e.target.value) || 3))
-                                  onUpdateWall(selectedWall.id, { height: h })
-                                }}
-                                className="mt-1 w-full rounded-md border border-amber-300/80 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[11px] font-semibold text-slate-900 dark:text-slate-100 focus:border-amber-500 focus:outline-none"
-                              />
-                            </label>
-                            <label className="block">
-                              <span className="text-[10px] font-semibold text-amber-900/80 dark:text-amber-300/90">
-                                Thickness (cm)
-                              </span>
-                              <input
-                                type="number"
-                                min="4"
-                                max="80"
-                                step="2"
-                                value={Math.round((selectedWall.thickness ?? 0.16) * 100)}
-                                onChange={(e) => {
-                                  const cm = Math.max(4, Math.min(80, Number(e.target.value) || 16))
-                                  onUpdateWall(selectedWall.id, { thickness: cm / 100 })
-                                }}
-                                className="mt-1 w-full rounded-md border border-amber-300/80 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[11px] font-semibold text-slate-900 dark:text-slate-100 focus:border-amber-500 focus:outline-none"
-                              />
-                            </label>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
                     {/* 2-Tab Switcher */}
                     <div className="grid grid-cols-2 gap-1.5">
                       {SURFACE_TABS.map((tab) => {

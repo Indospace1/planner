@@ -1175,7 +1175,10 @@ export default function App() {
           onDuplicateItem={handleDuplicateItem}
           onAddSubFloor={handleAddSubFloor}
           onUpdateSubFloor={handleUpdateSubFloor}
+          onDeleteSubFloor={handleDeleteSubFloor}
           onAddWall={handleAddWall}
+          onUpdateWall={handleUpdateWall}
+          onDeleteWall={handleDeleteWall}
           onOpenAddProduct={() => setOpenLibrarySignal((n) => n + 1)}
           onDropProduct={handleDropProduct}
           onChangeItemSwatch={handleChangeItemSwatch}
@@ -1200,6 +1203,7 @@ export default function App() {
           onDeleteSubFloor={handleDeleteSubFloor}
           onUpdateWall={handleUpdateWall}
           onDeleteWall={handleDeleteWall}
+          onOpenEditSpace={setEditingSpace}
           openLibrarySignal={openLibrarySignal}
           onAddProduct={handleAddProductToSpace}
         />

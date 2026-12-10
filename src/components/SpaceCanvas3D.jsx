@@ -18,6 +18,7 @@ import GlbFurnitureMesh from './GlbFurnitureMesh'
 import { PRODUCT_DRAG_TYPE } from './ProductLibrary'
 import SwatchPopup, { variantEntriesOf } from './SwatchPopup'
 import SelectedProductCard from './SelectedProductCard'
+import SelectedElementCard from './SelectedElementCard'
 import { cycleWallsView, WallsViewButton, WallsViewController } from './WallsView'
 import AiRenderModal from './AiRenderModal'
 import CaptureBridge from './CaptureBridge'
@@ -635,7 +636,10 @@ export default function SpaceCanvas3D({
   onDuplicateItem,
   onAddSubFloor,
   onUpdateSubFloor,
+  onDeleteSubFloor,
   onAddWall,
+  onUpdateWall,
+  onDeleteWall,
   onOpenAddProduct,
   onDropProduct,
   onChangeItemSwatch,
@@ -1429,6 +1433,30 @@ export default function SpaceCanvas3D({
             configuring={Boolean(sel && swatchMenu?.instanceId === sel.instanceId)}
             onDuplicate={onDuplicateItem}
           />
+      })()}
+
+      {/* Selected drawn Wall or Sub-Floor controls (bottom-right, mirrors SelectedProductCard) */}
+      {(() => {
+        const selectedSubFloor =
+          selectedElement?.type === 'subfloor'
+            ? subFloors.find((sf) => sf.id === selectedElement.id) || null
+            : null
+        const selectedWall =
+          selectedElement?.type === 'wall'
+            ? walls.find((w) => w.id === selectedElement.id) || null
+            : null
+        return (
+          <SelectedElementCard
+            selectedSubFloor={selectedSubFloor}
+            selectedWall={selectedWall}
+            hidden={isDrawMode}
+            onUpdateSubFloor={onUpdateSubFloor}
+            onDeleteSubFloor={onDeleteSubFloor}
+            onUpdateWall={onUpdateWall}
+            onDeleteWall={onDeleteWall}
+            onClose={() => onSelectElement && onSelectElement(null)}
+          />
+        )
       })()}
 
       {/* Interactive 3D / 2D Canvas */}

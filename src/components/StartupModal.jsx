@@ -64,7 +64,7 @@ export default function StartupModal({
                 <FolderPlus className="h-5 w-5" />
               </div>
               <div className="mt-3 font-display text-sm font-bold text-slate-900 dark:text-white">
-                New project
+                New Project
               </div>
               <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
                 Start with an empty workspace to create your own project or load
@@ -87,7 +87,7 @@ export default function StartupModal({
                 )}
               </div>
               <div className="mt-3 font-display text-sm font-bold text-slate-900 dark:text-white">
-                {loadingDemo ? 'Loading demo…' : 'Rio demo project'}
+                {loadingDemo ? 'Loading demo…' : 'Rio Demo Project'}
               </div>
               <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
                 Load sample hospitality projects &amp; 3D layouts from{' '}
