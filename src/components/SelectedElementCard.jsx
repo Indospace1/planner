@@ -74,7 +74,7 @@ export default function SelectedElementCard({
             <div className="mt-0.5 text-[10px] leading-snug text-amber-800/80 dark:text-amber-300/80">
               {isSubFloor
                 ? `${Math.round(computePolygonArea(subFloor.points))} m² · Drag it to move · Pick a Floor material on the right`
-                : `${getWallLength(wall).toFixed(1)}m length · Pick a Wall material on the right`}
+                : `${getWallLength(wall).toFixed(1)}m length · Drag it to move · Pick a Wall material on the right`}
             </div>
           </div>
         </div>

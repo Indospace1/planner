@@ -121,7 +121,7 @@ export default function ZoneOverview({ zone, projectName, productsMap = {}, isDa
             <Maximize2 className="h-3.5 w-3.5" />
             Click a space to open and furnish it
           </p>
-          {mode === '3d' && shell && (
+          {mode === '3d' && (shell || subs.some((s) => s.walls?.length)) && (
             <WallsViewButton className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white" />
           )}
           {view && drawing && (

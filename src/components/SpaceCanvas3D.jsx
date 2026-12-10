@@ -32,7 +32,15 @@ import {
   getSurfaceTexture,
 } from '../utils/surfaceMaterials'
 import { openingCutout } from '../utils/zoneShell'
-import { disposeGroup, openingFittings, wallBodyGeometry } from '../utils/wallMesh'
+import { disposeGroup, openingFittings, wallBodyGeometry, wallJoints } from '../utils/wallMesh'
+
+// Camera buttons. In a top-down 2D plan the left button (or one finger) pans; in 3D it orbits, as usual.
+export const PLAN_MOUSE = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }
+export const ORBIT_MOUSE = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }
+export const PLAN_TOUCH = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN }
+export const ORBIT_TOUCH = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }
+// A click that ends a camera drag (more than a few pixels of movement) is not a click.
+const wasCameraDrag = (e) => e.delta > 4
 
 // Turns a screen point (a product dropped from the library) into a floor point in the space, via the camera.
 function DropBridge({ dropRef, invalidateRef }) {
@@ -214,7 +222,8 @@ function FloorSlab({ width, depth, floorMaterial, floorPolygon }) {
   )
 }
 
-function SubFloorMesh({
+// Also drawn read-only in the zone's full floor plan (ZonePlan3D).
+export function SubFloorMesh({
   subFloor,
   floorMaterials,
   isSelected,
@@ -290,6 +299,7 @@ function SubFloorMesh({
         onClick={(e) => {
           if (isDrawMode || isDragging) return
           e.stopPropagation()
+          if (wasCameraDrag(e)) return
           onSelect({ type: 'subfloor', id: subFloor.id })
         }}
         onPointerMove={(e) => {
@@ -364,6 +374,8 @@ function DrawnWallSegment({
   thickness,
   wallMat,
   openings,
+  joint,
+  canMove,
   isSelected,
   isDrawMode,
   onSelectWall,
@@ -373,15 +385,21 @@ function DrawnWallSegment({
   const length = Math.hypot(dx, dz)
 
   const isCurtain = Boolean(wallMat?.transparent)
-  const ext = thickness * 0.2 // each end reaches a little past its point, so pieces meet at the corners
 
-  const cutouts = useMemo(
-    () => (length < 0.05 ? [] : (openings || []).map((o) => openingCutout(o, length, height)).filter(Boolean)),
-    [openings, length, height]
-  )
+  // Openings stay clear of the ends, which a corner cut can pull in by up to half the wall's thickness.
+  const cutouts = useMemo(() => {
+    if (length < 0.05) return []
+    const lo = Math.max(0, joint ? Math.max(joint.a.p, joint.a.m) : 0) + 0.05
+    const hi = Math.min(length, joint ? Math.min(joint.b.p, joint.b.m) : length) - 0.05
+    return (openings || [])
+      .map((o) => openingCutout(o, length, height))
+      .filter((k) => k && hi - lo > k.half * 2)
+      .map((k) => ({ ...k, c: Math.max(lo + k.half, Math.min(hi - k.half, k.c)) }))
+  }, [openings, length, height, joint])
+  // joint (utils/wallMesh.js wallJoints) cuts the ends to meet the neighbouring walls without overlapping.
   const geometry = useMemo(
-    () => (length < 0.05 ? null : wallBodyGeometry(length, height, thickness, cutouts, ext)),
-    [length, height, thickness, cutouts, ext]
+    () => (length < 0.05 ? null : wallBodyGeometry(length, height, thickness, cutouts, 0, 0, joint)),
+    [length, height, thickness, cutouts, joint]
   )
   const fittings = useMemo(() => (cutouts.length ? openingFittings(cutouts, thickness) : null), [cutouts, thickness])
   useEffect(() => () => geometry?.dispose(), [geometry])
@@ -420,12 +438,13 @@ function DrawnWallSegment({
       onClick={(e) => {
         if (isDrawMode) return
         e.stopPropagation()
+        if (wasCameraDrag(e)) return
         onSelectWall()
       }}
       onPointerOver={(e) => {
         if (isDrawMode) return
         e.stopPropagation()
-        document.body.style.cursor = 'pointer'
+        document.body.style.cursor = canMove ? 'move' : 'pointer'
       }}
       onPointerOut={() => {
         if (!isDrawMode) document.body.style.cursor = 'auto'
@@ -469,7 +488,33 @@ function DrawnWallSegment({
 
 const NO_OPENINGS = []
 
-function DrawnWallMesh({ wall, isSelected, isDrawMode, onSelect }) {
+// Every drawn wall of the space, with each end cut to meet its neighbours (corners mitered, T-junctions stopped
+// at the other wall's face), so joined walls never overlap. Also drawn read-only in the zone's full floor plan.
+export function DrawnWalls({ walls, selectedId, isDrawMode, onSelect, onMoveStart, registerGroup }) {
+  const joints = useMemo(() => {
+    const segs = []
+    for (const w of walls) {
+      const p = w.points || []
+      for (let i = 0; i + 1 < p.length; i++) segs.push({ key: `${w.id}:${i}`, a: p[i], b: p[i + 1], T: w.thickness ?? 0.16 })
+    }
+    return wallJoints(segs)
+  }, [walls])
+  return walls.map((w) => (
+    <DrawnWallMesh
+      key={w.id}
+      wall={w}
+      joints={joints}
+      isSelected={selectedId === w.id}
+      isDrawMode={isDrawMode}
+      onSelect={onSelect}
+      onMoveStart={onMoveStart}
+      registerGroup={registerGroup}
+    />
+  ))
+}
+
+function DrawnWallMesh({ wall, joints, isSelected, isDrawMode, onSelect, onMoveStart, registerGroup }) {
+  const canMove = Boolean(isSelected && !isDrawMode && onMoveStart)
   const wallMat = findWallMaterial(wall.material) || findWallMaterial('wall-wpc-teak')
   const points = wall.points || []
   const height = wall.height ?? 3.0
@@ -490,7 +535,15 @@ function DrawnWallMesh({ wall, isSelected, isDrawMode, onSelect }) {
   const baseLine = points.map(([x, z]) => [x, 0.025, z])
 
   return (
-    <group>
+    <group
+      ref={(obj) => registerGroup?.(wall.id, obj)}
+      // Selected: press on the wall and drag to move it.
+      onPointerDown={(e) => {
+        if (!canMove || e.button !== 0) return
+        e.stopPropagation()
+        onMoveStart(wall.id, e.nativeEvent)
+      }}
+    >
       {points.slice(0, -1).map((start, idx) => (
         <DrawnWallSegment
           key={`${wall.id}-seg-${idx}`}
@@ -500,6 +553,8 @@ function DrawnWallMesh({ wall, isSelected, isDrawMode, onSelect }) {
           thickness={thickness}
           wallMat={wallMat}
           openings={openingsBySeg.get(idx) || NO_OPENINGS}
+          joint={joints?.get(`${wall.id}:${idx}`) || null}
+          canMove={canMove}
           isSelected={isSelected}
           isDrawMode={isDrawMode}
           onSelectWall={() => onSelect({ type: 'wall', id: wall.id })}
@@ -775,7 +830,8 @@ export default function SpaceCanvas3D({
   // Backstop: whenever no drag is active, the camera must be free.
   const anyDrag = Boolean(draggingId || draggingNode)
   useEffect(() => {
-    if (!anyDrag) releaseCamera()
+    // itemDragRef: a product, wall or sub-floor drag running on window listeners (it turns the camera back on itself).
+    if (!anyDrag && !itemDragRef.current) releaseCamera()
   })
   const draftPointsRef = useRef([])
   const drawNoticeTimerRef = useRef(null)
@@ -787,6 +843,15 @@ export default function SpaceCanvas3D({
   const invalidateRef = useRef(null)
   const itemGroupsRef = useRef(new Map()) // instanceId -> three.js group, moved directly while dragging
   const itemDragRef = useRef(null)
+  const wallGroupsRef = useRef(new Map()) // wall id -> three.js group, moved directly while dragging
+  const registerWall = useMemo(
+    () => (id, obj) => {
+      if (obj) wallGroupsRef.current.set(id, obj)
+      else wallGroupsRef.current.delete(id)
+    },
+    []
+  )
+  const [movingWallId, setMovingWallId] = useState(null)
   const subFloorGroupsRef = useRef(new Map()) // sub-floor id -> three.js group, moved directly while dragging
   const registerSubFloor = useMemo(
     () => (id, obj) => {
@@ -1089,7 +1154,7 @@ export default function SpaceCanvas3D({
 
   const handlePlaneClick = (e) => {
     e.stopPropagation()
-    if (justDraggedRef.current) return
+    if (justDraggedRef.current || wasCameraDrag(e)) return
     if (isDrawMode) {
       if (e.button !== 0) return
       const [sx, sz] = getSnappedPoint(e, { ortho: true })
@@ -1198,6 +1263,127 @@ export default function SpaceCanvas3D({
     itemDragRef.current = { cancel: onCancel }
     setDraggingId(id)
     document.body.style.cursor = 'grabbing'
+  }
+
+  // Moving a selected wall: drag it. Its points snap onto another wall's end (a corner) or line (a T) when one
+  // comes within about 12 screen pixels, otherwise the move goes in 10 cm steps (Alt for free). It stays inside
+  // the space, moves directly in the scene, and is saved once on release; Esc cancels. The corners are re-cut
+  // (wallJoints) when it lands, so joined walls meet without overlapping.
+  const startWallMove = (id, ev) => {
+    const wall = walls.find((w) => w.id === id)
+    const hit = ev && dropRef.current?.(ev.clientX, ev.clientY)
+    const pts = wall?.points || []
+    if (!wall || pts.length < 2 || !hit || !onUpdateWall) return
+    freezeCamera()
+    setMovingWallId(id)
+    const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1])
+    const lim = {
+      x0: -width / 2 - Math.min(...xs), x1: width / 2 - Math.max(...xs),
+      z0: -depth / 2 - Math.min(...zs), z1: depth / 2 - Math.max(...zs),
+    }
+    const grid = Math.max(width, depth) > 60 ? 0.5 : 0.1
+    // What the moving wall can snap to: the other walls' points and straight pieces.
+    const others = walls.filter((w) => w.id !== id && (w.points || []).length >= 2)
+    const targetPts = others.flatMap((w) => w.points)
+    const targetSegs = others.flatMap((w) => w.points.slice(1).map((p, i) => [w.points[i], p]))
+    const d = { startX: ev.clientX, startY: ev.clientY, hit, dx: 0, dz: 0, moved: false, raf: 0, last: null }
+
+    const snapDelta = (dx, dz, tol) => {
+      let best = null
+      for (const [px, pz] of pts) {
+        const x = px + dx, z = pz + dz
+        for (const [qx, qz] of targetPts) {
+          const dist = Math.hypot(qx - x, qz - z)
+          if (dist < tol && (!best || dist < best.dist)) best = { dist, dx: qx - px, dz: qz - pz, x: qx, z: qz, kind: 'point' }
+        }
+      }
+      if (best) return best
+      for (const [px, pz] of pts) {
+        const x = px + dx, z = pz + dz
+        for (const [a, b] of targetSegs) {
+          const sx = b[0] - a[0], sz = b[1] - a[1]
+          const l2 = sx * sx + sz * sz
+          if (l2 < 1e-6) continue
+          const t = ((x - a[0]) * sx + (z - a[1]) * sz) / l2
+          if (t <= 0 || t >= 1) continue
+          const qx = a[0] + sx * t, qz = a[1] + sz * t
+          const dist = Math.hypot(qx - x, qz - z)
+          if (dist < tol && (!best || dist < best.dist)) best = { dist, dx: qx - px, dz: qz - pz, x: qx, z: qz, kind: 'line' }
+        }
+      }
+      return best
+    }
+
+    const place = () => {
+      d.raf = 0
+      const L = d.last
+      const p = L && dropRef.current?.(L.clientX, L.clientY)
+      const obj = wallGroupsRef.current.get(id)
+      if (!p || !obj) return
+      let dx = p.x - d.hit.x, dz = p.z - d.hit.z
+      let mark = null
+      if (!L.altKey) {
+        // About 12 screen pixels, in meters on the floor.
+        const p2 = dropRef.current?.(L.clientX + 12, L.clientY)
+        const tol = p2 ? Math.max(0.05, Math.hypot(p2.x - p.x, p2.z - p.z)) : 0.3
+        const s = snapDelta(dx, dz, tol)
+        if (s) {
+          dx = s.dx; dz = s.dz
+          mark = { x: s.x, z: s.z, kind: s.kind }
+        } else {
+          dx = Math.round(dx / grid) * grid
+          dz = Math.round(dz / grid) * grid
+        }
+      }
+      d.dx = Math.max(lim.x0, Math.min(lim.x1, dx))
+      d.dz = Math.max(lim.z0, Math.min(lim.z1, dz))
+      if (d.dx !== dx || d.dz !== dz) mark = null // pushed back by the space's edge: no longer on the target
+      markSnap(mark)
+      obj.position.set(d.dx, 0, d.dz)
+      invalidateRef.current?.()
+    }
+    const onMove = (e) => {
+      if (!d.moved) {
+        if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < 3) return
+        d.moved = true
+        justDraggedRef.current = true
+        document.body.style.cursor = 'grabbing'
+      }
+      d.last = { clientX: e.clientX, clientY: e.clientY, altKey: e.altKey }
+      if (!d.raf) d.raf = requestAnimationFrame(place)
+    }
+    const finish = (commit) => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onCancel)
+      window.removeEventListener('keydown', onKey, true)
+      if (d.raf) { cancelAnimationFrame(d.raf); place() }
+      itemDragRef.current = null
+      wallGroupsRef.current.get(id)?.position.set(0, 0, 0) // the saved points carry the move from here
+      if (d.moved && commit && (d.dx || d.dz)) {
+        const r3 = (v) => Number(v.toFixed(3))
+        onUpdateWall(id, { points: pts.map(([x, z]) => [r3(x + d.dx), r3(z + d.dz)]) })
+      }
+      markSnap(null)
+      setMovingWallId(null)
+      invalidateRef.current?.()
+      releaseCamera()
+      document.body.style.cursor = 'auto'
+      window.setTimeout(() => { justDraggedRef.current = false }, 0)
+    }
+    const onUp = () => finish(true)
+    const onCancel = () => finish(false)
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      e.preventDefault()
+      finish(false)
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onCancel)
+    window.addEventListener('keydown', onKey, true)
+    itemDragRef.current = { cancel: onCancel }
   }
 
   // Moving a selected sub-floor: drag its surface. Like a product drag, it follows the pointer on the floor plane,
@@ -1783,7 +1969,10 @@ export default function SpaceCanvas3D({
           makeDefault
           enabled={!draggingId && !draggingNode}
           enableRotate={viewMode === '3d' && !isDrawMode}
-          enablePan={viewMode === '3d'}
+          enablePan
+          // 2D plan: dragging with the left button (or one finger) pans across it; there is nothing to orbit.
+          mouseButtons={viewMode === '2d' ? PLAN_MOUSE : ORBIT_MOUSE}
+          touches={viewMode === '2d' ? PLAN_TOUCH : ORBIT_TOUCH}
           maxPolarAngle={Math.PI / 2 - 0.04}
           minDistance={3}
           maxDistance={Math.max(width, depth) * 3.2}
@@ -1858,17 +2047,17 @@ export default function SpaceCanvas3D({
         ))}
 
         {/* Drawn Custom Walls on top of the space */}
-        {walls.map((w) => (
-          <DrawnWallMesh
-            key={w.id}
-            wall={w}
-            isSelected={
-              selectedElement?.type === 'wall' && selectedElement.id === w.id
-            }
-            isDrawMode={isDrawMode}
-            onSelect={onSelectElement}
-          />
-        ))}
+        <DrawnWalls
+          walls={walls}
+          selectedId={selectedElement?.type === 'wall' ? selectedElement.id : null}
+          isDrawMode={isDrawMode}
+          onSelect={(el) => {
+            if (justDraggedRef.current) return
+            if (onSelectElement) onSelectElement(el)
+          }}
+          onMoveStart={onUpdateWall ? startWallMove : undefined}
+          registerGroup={registerWall}
+        />
 
         {/* Active Sub-Floor / Wall Drawing Preview */}
         {isDrawMode && (
@@ -1894,7 +2083,7 @@ export default function SpaceCanvas3D({
           />
         )}
         {/* Where the drawing point snapped: a ring on a corner, a smaller one on a wall or floor edge. */}
-        {isDrawMode && snapMark && hoverPoint && (
+        {snapMark && (isDrawMode ? hoverPoint : movingWallId) && (
           <PointHandle
             position={[snapMark.x, 0.11, snapMark.z]}
             color="#16a34a"
