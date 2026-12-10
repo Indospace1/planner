@@ -1,7 +1,7 @@
 {
   "format": "tricov-space-planner",
   "version": "1.0",
-  "savedAt": "2026-12-10T07:20:07.600Z",
+  "savedAt": "2026-12-10T08:44:35.799Z",
   "selectedProjectId": "proj-sheraton-dubai",
   "selectedSpaceId": "sub-president-suite",
   "floorMaterials": [
@@ -569,52 +569,28 @@
               "wallMaterial": null,
               "subFloors": [
                 {
-                  "id": "subfloor-mxh0djkt-45",
+                  "id": "subfloor-mxhb6s1t-23",
                   "name": "Sub-floor 1",
                   "points": [
                     [
-                      -2.5,
-                      -1.5
+                      -3.8,
+                      -1.4
                     ],
                     [
-                      -2.5,
-                      1
+                      -3.8,
+                      1.4
                     ],
                     [
-                      0,
-                      1
+                      8.6,
+                      1.4
                     ],
                     [
-                      0,
-                      -1.5
-                    ]
-                  ],
-                  "material": "synthetic-grass",
-                  "elevation": 0.06
-                },
-                {
-                  "id": "subfloor-mxh0dpyz-46",
-                  "name": "Sub-floor 2",
-                  "points": [
-                    [
-                      2,
-                      -1.5
-                    ],
-                    [
-                      2,
-                      1
-                    ],
-                    [
-                      9,
-                      1
-                    ],
-                    [
-                      9,
-                      -1.5
+                      8.6,
+                      -1.4
                     ]
                   ],
                   "material": "natural-lawn",
-                  "elevation": 0.06
+                  "elevation": 0.02
                 }
               ],
               "walls": [
@@ -5433,7 +5409,7 @@
                   "instanceId": "sub-vip-room-item-1",
                   "productId": "IVO-BED-W-QINA",
                   "x": -1.6,
-                  "y": 0,
+                  "y": 0.02,
                   "z": -1.55,
                   "rotation": 0,
                   "color": "#C8B8A2",
@@ -5443,7 +5419,7 @@
                   "instanceId": "sub-vip-room-item-2",
                   "productId": "IVO-BED-W-QINA",
                   "x": 1.6,
-                  "y": 0,
+                  "y": 0.02,
                   "z": -1.55,
                   "rotation": 0,
                   "color": "#C8B8A2",
@@ -5452,9 +5428,9 @@
                 {
                   "instanceId": "sub-vip-room-item-3",
                   "productId": "EMA-CT",
-                  "x": -2.1,
+                  "x": -2.3,
                   "y": 0,
-                  "z": 0.96,
+                  "z": 1.01,
                   "rotation": 0,
                   "color": "#F0DDA5",
                   "swatches": {
@@ -5479,9 +5455,9 @@
                 {
                   "instanceId": "sub-vip-room-item-4",
                   "productId": "EMA-CT",
-                  "x": 1.864,
+                  "x": 2.178,
                   "y": 0,
-                  "z": 1.034,
+                  "z": 1.055,
                   "rotation": 0,
                   "color": "#F0DDA5",
                   "swatches": {
@@ -5504,119 +5480,11 @@
                   }
                 },
                 {
-                  "instanceId": "sub-vip-room-item-5",
-                  "productId": "VENTO-03",
-                  "x": -1.8,
-                  "y": 0,
-                  "z": 2.31,
-                  "rotation": 3.142,
-                  "color": "#C8B8A2",
-                  "swatches": {
-                    "option1": {
-                      "code": "T3",
-                      "hsl": "#ffffff",
-                      "name": "Natural Teak Fine Sanded",
-                      "status": "active",
-                      "swatchcolor": "#e9c973",
-                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/T3/128/T3.jpg"
-                    },
-                    "option2": {
-                      "code": "FAU88",
-                      "hsl": "#ffffff",
-                      "name": "Outdoor Luxe Ritmo Cuarzo Rosa",
-                      "status": "active",
-                      "swatchcolor": "#ffffff",
-                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/FAU88/128/FAU88.jpg"
-                    }
-                  }
-                },
-                {
-                  "instanceId": "sub-vip-room-item-6",
-                  "productId": "VENTO-03",
-                  "x": 1.8,
-                  "y": 0,
-                  "z": 2.31,
-                  "rotation": 3.142,
-                  "color": "#C8B8A2",
-                  "swatches": {
-                    "option1": {
-                      "code": "T3",
-                      "hsl": "#ffffff",
-                      "name": "Natural Teak Fine Sanded",
-                      "status": "active",
-                      "swatchcolor": "#e9c973",
-                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/T3/128/T3.jpg"
-                    },
-                    "option2": {
-                      "code": "FAU88",
-                      "hsl": "#ffffff",
-                      "name": "Outdoor Luxe Ritmo Cuarzo Rosa",
-                      "status": "active",
-                      "swatchcolor": "#ffffff",
-                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/FAU88/128/FAU88.jpg"
-                    }
-                  }
-                },
-                {
-                  "instanceId": "sub-vip-room-item-7",
-                  "productId": "VENTO-03",
-                  "x": -1.8,
-                  "y": 0,
-                  "z": -0.29,
-                  "rotation": 0,
-                  "color": "#ffffff",
-                  "swatches": {
-                    "option1": {
-                      "code": "T3",
-                      "hsl": "#ffffff",
-                      "name": "Natural Teak Fine Sanded",
-                      "status": "active",
-                      "swatchcolor": "#e9c973",
-                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/T3/128/T3.jpg"
-                    },
-                    "option2": {
-                      "code": "FAU88",
-                      "hsl": "#ffffff",
-                      "name": "Outdoor Luxe Ritmo Cuarzo Rosa",
-                      "status": "active",
-                      "swatchcolor": "#ffffff",
-                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/FAU88/128/FAU88.jpg"
-                    }
-                  }
-                },
-                {
-                  "instanceId": "sub-vip-room-item-8",
-                  "productId": "VENTO-03",
-                  "x": 1.8,
-                  "y": 0,
-                  "z": -0.29,
-                  "rotation": 0,
-                  "color": "#C8B8A2",
-                  "swatches": {
-                    "option1": {
-                      "code": "T3",
-                      "hsl": "#ffffff",
-                      "name": "Natural Teak Fine Sanded",
-                      "status": "active",
-                      "swatchcolor": "#e9c973",
-                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/T3/128/T3.jpg"
-                    },
-                    "option2": {
-                      "code": "FAU88",
-                      "hsl": "#ffffff",
-                      "name": "Outdoor Luxe Ritmo Cuarzo Rosa",
-                      "status": "active",
-                      "swatchcolor": "#ffffff",
-                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/FAU88/128/FAU88.jpg"
-                    }
-                  }
-                },
-                {
                   "instanceId": "sub-vip-room-item-9",
                   "productId": "VENTO-01",
-                  "x": -4.05,
+                  "x": -4.11,
                   "y": 0,
-                  "z": -1.4,
+                  "z": 0.17,
                   "rotation": 1.571,
                   "color": "#A85D44",
                   "swatches": {
@@ -5629,21 +5497,21 @@
                       "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/T3/128/T3.jpg"
                     },
                     "option2": {
-                      "code": "FAU40",
+                      "code": "FAU88",
                       "hsl": "#ffffff",
-                      "name": "Outdoor Luxe Senda Liquen",
+                      "name": "Outdoor Luxe Ritmo Cuarzo Rosa",
                       "status": "active",
                       "swatchcolor": "#ffffff",
-                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/FAU40/128/FAU40.jpg"
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/FAU88/128/FAU88.jpg"
                     }
                   }
                 },
                 {
                   "instanceId": "sub-vip-room-item-10",
                   "productId": "VENTO-01",
-                  "x": -4.05,
+                  "x": -4.1,
                   "y": 0,
-                  "z": 0.1,
+                  "z": 1.11,
                   "rotation": 1.571,
                   "color": "#ffffff",
                   "swatches": {
@@ -5656,21 +5524,21 @@
                       "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/T3/128/T3.jpg"
                     },
                     "option2": {
-                      "code": "FAU40",
+                      "code": "FAU88",
                       "hsl": "#ffffff",
-                      "name": "Outdoor Luxe Senda Liquen",
+                      "name": "Outdoor Luxe Ritmo Cuarzo Rosa",
                       "status": "active",
                       "swatchcolor": "#ffffff",
-                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/FAU40/128/FAU40.jpg"
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/FAU88/128/FAU88.jpg"
                     }
                   }
                 },
                 {
                   "instanceId": "sub-vip-room-item-11",
                   "productId": "VENTO-01",
-                  "x": 4.05,
+                  "x": 4.03,
                   "y": 0,
-                  "z": -1.4,
+                  "z": -0.214,
                   "rotation": -1.571,
                   "color": "#A85D44",
                   "swatches": {
@@ -5683,23 +5551,23 @@
                       "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/T3/128/T3.jpg"
                     },
                     "option2": {
-                      "code": "FAU40",
+                      "code": "FAU88",
                       "hsl": "#ffffff",
-                      "name": "Outdoor Luxe Senda Liquen",
+                      "name": "Outdoor Luxe Ritmo Cuarzo Rosa",
                       "status": "active",
                       "swatchcolor": "#ffffff",
-                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/FAU40/128/FAU40.jpg"
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/FAU88/128/FAU88.jpg"
                     }
                   }
                 },
                 {
                   "instanceId": "sub-vip-room-item-12",
                   "productId": "VENTO-01",
-                  "x": 4.05,
+                  "x": 4.027,
                   "y": 0,
-                  "z": 0.1,
+                  "z": 0.789,
                   "rotation": -1.571,
-                  "color": "#A85D44",
+                  "color": "#ffffff",
                   "swatches": {
                     "option1": {
                       "code": "T3",
@@ -5710,21 +5578,21 @@
                       "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/T3/128/T3.jpg"
                     },
                     "option2": {
-                      "code": "FAU40",
+                      "code": "FAU88",
                       "hsl": "#ffffff",
-                      "name": "Outdoor Luxe Senda Liquen",
+                      "name": "Outdoor Luxe Ritmo Cuarzo Rosa",
                       "status": "active",
                       "swatchcolor": "#ffffff",
-                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/FAU40/128/FAU40.jpg"
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/FAU88/128/FAU88.jpg"
                     }
                   }
                 },
                 {
                   "instanceId": "furn-mx5wqwsw-4",
                   "productId": "VEN-DB",
-                  "x": -2.05,
-                  "y": 0,
-                  "z": -1.92,
+                  "x": -3.734,
+                  "y": 0.02,
+                  "z": -2.053,
                   "rotation": 0,
                   "color": "#ffffff",
                   "swatches": {
@@ -5749,9 +5617,9 @@
                 {
                   "instanceId": "furn-mx5wqwsw-5",
                   "productId": "VEN-DB",
-                  "x": 1.6,
-                  "y": 0,
-                  "z": -2.01,
+                  "x": -0.303,
+                  "y": 0.02,
+                  "z": -2.07,
                   "rotation": 0,
                   "color": "#ffffff",
                   "swatches": {
@@ -5776,9 +5644,9 @@
                 {
                   "instanceId": "furn-mxh099lm-37",
                   "productId": "DANT-OAT",
-                  "x": -0.225,
-                  "y": 0,
-                  "z": -1.83,
+                  "x": -2.409,
+                  "y": 0.02,
+                  "z": -2.449,
                   "rotation": 0,
                   "color": "#ffffff",
                   "swatches": {
@@ -5803,9 +5671,9 @@
                 {
                   "instanceId": "furn-mxh09kan-38",
                   "productId": "PUR-M",
-                  "x": -0.239,
+                  "x": -3.72,
                   "y": 0,
-                  "z": 0.91,
+                  "z": 2.39,
                   "rotation": 0,
                   "color": "#ffffff",
                   "swatches": {
@@ -5822,9 +5690,9 @@
                 {
                   "instanceId": "furn-mxh09nqm-39",
                   "productId": "PUR-S",
-                  "x": -4.009,
+                  "x": -4.11,
                   "y": 0,
-                  "z": 1.219,
+                  "z": 1.9,
                   "rotation": 0,
                   "color": "#ffffff",
                   "swatches": {
@@ -5835,25 +5703,6 @@
                       "status": "active",
                       "swatchcolor": "#e9c973",
                       "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/T3/128/T3.jpg"
-                    }
-                  }
-                },
-                {
-                  "instanceId": "furn-mxh09u3z-40",
-                  "productId": "FEN-SD-03",
-                  "x": 4.224,
-                  "y": 0,
-                  "z": -2.65,
-                  "rotation": 1.5708,
-                  "color": "#222222",
-                  "swatches": {
-                    "option1": {
-                      "code": "F20",
-                      "hsl": "#222222",
-                      "name": "Asteroid Aluminium",
-                      "status": "active",
-                      "swatchcolor": "#3f3e43",
-                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/F20/128/F20.jpg"
                     }
                   }
                 },
@@ -5879,9 +5728,9 @@
                 {
                   "instanceId": "furn-mxh85u7u-25",
                   "productId": "PUR-S",
-                  "x": 4.17,
+                  "x": 3.84,
                   "y": 0,
-                  "z": 1.047,
+                  "z": 1.636,
                   "rotation": 0,
                   "color": "#ffffff",
                   "swatches": {
@@ -5894,13 +5743,329 @@
                       "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/T3/128/T3.jpg"
                     }
                   }
+                },
+                {
+                  "instanceId": "furn-mxhajj58-8",
+                  "productId": "TORA-02-M",
+                  "x": 1.897,
+                  "y": 0,
+                  "z": -0.148,
+                  "rotation": 0,
+                  "color": "#ffffff",
+                  "swatches": {
+                    "option1": {
+                      "code": "MKF87",
+                      "hsl": "#ffffff",
+                      "name": "Flat Rope MKF87",
+                      "status": "active",
+                      "swatchcolor": "#ffffff",
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/MKF87/128/MKF87.jpg"
+                    },
+                    "option2": {
+                      "code": "FAU88",
+                      "hsl": "#ffffff",
+                      "name": "Outdoor Luxe Ritmo Cuarzo Rosa",
+                      "status": "active",
+                      "swatchcolor": "#ffffff",
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/FAU88/128/FAU88.jpg"
+                    }
+                  }
+                },
+                {
+                  "instanceId": "furn-mxhajrgu-9",
+                  "productId": "TORA-02-M",
+                  "x": -2.26,
+                  "y": 0,
+                  "z": -0.16,
+                  "rotation": 0,
+                  "color": "#ffffff",
+                  "swatches": {
+                    "option1": {
+                      "code": "MKF87",
+                      "hsl": "#ffffff",
+                      "name": "Flat Rope MKF87",
+                      "status": "active",
+                      "swatchcolor": "#ffffff",
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/MKF87/128/MKF87.jpg"
+                    },
+                    "option2": {
+                      "code": "FAU88",
+                      "hsl": "#ffffff",
+                      "name": "Outdoor Luxe Ritmo Cuarzo Rosa",
+                      "status": "active",
+                      "swatchcolor": "#ffffff",
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/FAU88/128/FAU88.jpg"
+                    }
+                  }
+                },
+                {
+                  "instanceId": "furn-mxhajvf1-10",
+                  "productId": "TORA-02-M",
+                  "x": -2.28,
+                  "y": 0,
+                  "z": 2.14,
+                  "rotation": 3.1416,
+                  "color": "#ffffff",
+                  "swatches": {
+                    "option1": {
+                      "code": "MKF87",
+                      "hsl": "#ffffff",
+                      "name": "Flat Rope MKF87",
+                      "status": "active",
+                      "swatchcolor": "#ffffff",
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/MKF87/128/MKF87.jpg"
+                    },
+                    "option2": {
+                      "code": "FAU88",
+                      "hsl": "#ffffff",
+                      "name": "Outdoor Luxe Ritmo Cuarzo Rosa",
+                      "status": "active",
+                      "swatchcolor": "#ffffff",
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/FAU88/128/FAU88.jpg"
+                    }
+                  }
+                },
+                {
+                  "instanceId": "furn-mxhajz99-11",
+                  "productId": "TORA-02-M",
+                  "x": 2.256,
+                  "y": 0,
+                  "z": 2.271,
+                  "rotation": 3.1416,
+                  "color": "#ffffff",
+                  "swatches": {
+                    "option1": {
+                      "code": "MKF87",
+                      "hsl": "#ffffff",
+                      "name": "Flat Rope MKF87",
+                      "status": "active",
+                      "swatchcolor": "#ffffff",
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/MKF87/128/MKF87.jpg"
+                    },
+                    "option2": {
+                      "code": "FAU88",
+                      "hsl": "#ffffff",
+                      "name": "Outdoor Luxe Ritmo Cuarzo Rosa",
+                      "status": "active",
+                      "swatchcolor": "#ffffff",
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/FAU88/128/FAU88.jpg"
+                    }
+                  }
+                },
+                {
+                  "instanceId": "furn-mxhak9pp-12",
+                  "productId": "PUR-M",
+                  "x": 3.561,
+                  "y": 0,
+                  "z": 2.189,
+                  "rotation": 0,
+                  "color": "#ffffff",
+                  "swatches": {
+                    "option1": {
+                      "code": "T3",
+                      "hsl": "#ffffff",
+                      "name": "Natural Teak Fine Sanded",
+                      "status": "active",
+                      "swatchcolor": "#e9c973",
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/T3/128/T3.jpg"
+                    }
+                  }
+                },
+                {
+                  "instanceId": "furn-mxhamt8k-14",
+                  "productId": "DANT-OAT",
+                  "x": -1.66,
+                  "y": 0.02,
+                  "z": -2.45,
+                  "rotation": 0,
+                  "color": "#ffffff",
+                  "swatches": {
+                    "option1": {
+                      "code": "T3",
+                      "hsl": "#ffffff",
+                      "name": "Natural Teak Fine Sanded",
+                      "status": "active",
+                      "swatchcolor": "#e9c973",
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/T3/128/T3.jpg"
+                    },
+                    "option2": {
+                      "code": "C9",
+                      "hsl": "#ffffff",
+                      "name": "Sintered Stone Ardesia Grigio 9mm",
+                      "status": "active",
+                      "swatchcolor": "#ffffff",
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/C9/128/C9.jpg"
+                    }
+                  }
+                },
+                {
+                  "instanceId": "furn-mxhan9zg-15",
+                  "productId": "TORA-03",
+                  "x": 0.576,
+                  "y": 0,
+                  "z": -0.168,
+                  "rotation": 1.5708,
+                  "color": "#ffffff",
+                  "swatches": {
+                    "option1": {
+                      "code": "MKF87",
+                      "hsl": "#ffffff",
+                      "name": "Flat Rope MKF87",
+                      "status": "active",
+                      "swatchcolor": "#ffffff",
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/MKF87/128/MKF87.jpg"
+                    },
+                    "option2": {
+                      "code": "FAU88",
+                      "hsl": "#ffffff",
+                      "name": "Outdoor Luxe Ritmo Cuarzo Rosa",
+                      "status": "active",
+                      "swatchcolor": "#ffffff",
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/FAU88/128/FAU88.jpg"
+                    }
+                  }
+                },
+                {
+                  "instanceId": "furn-mxhanwpe-16",
+                  "productId": "TORA-02-R",
+                  "x": 0.57,
+                  "y": 0,
+                  "z": 1.18,
+                  "rotation": 1.5708,
+                  "color": "#ffffff",
+                  "swatches": {
+                    "option1": {
+                      "code": "MKF87",
+                      "hsl": "#ffffff",
+                      "name": "Flat Rope MKF87",
+                      "status": "active",
+                      "swatchcolor": "#ffffff",
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/MKF87/128/MKF87.jpg"
+                    },
+                    "option2": {
+                      "code": "FAU88",
+                      "hsl": "#ffffff",
+                      "name": "Outdoor Luxe Ritmo Cuarzo Rosa",
+                      "status": "active",
+                      "swatchcolor": "#ffffff",
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/FAU88/128/FAU88.jpg"
+                    }
+                  }
+                },
+                {
+                  "instanceId": "furn-mxhazbhq-20",
+                  "productId": "THEA-01",
+                  "x": 3.083,
+                  "y": 0.02,
+                  "z": -1.037,
+                  "rotation": 1.5708,
+                  "color": "#ffffff",
+                  "swatches": {
+                    "option1": {
+                      "code": "MKF18",
+                      "hsl": "#ffffff",
+                      "name": "Flat Rope MKF18",
+                      "status": "active",
+                      "swatchcolor": "#ffffff",
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/MKF18/128/MKF18.jpg"
+                    }
+                  }
+                },
+                {
+                  "instanceId": "furn-mxhb1bvx-21",
+                  "productId": "FEN-SD-02",
+                  "x": 4.01,
+                  "y": 0.02,
+                  "z": -2.31,
+                  "rotation": 1.5708,
+                  "color": "#222222",
+                  "swatches": {
+                    "option1": {
+                      "code": "F20",
+                      "hsl": "#222222",
+                      "name": "Asteroid Aluminium",
+                      "status": "active",
+                      "swatchcolor": "#3f3e43",
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/F20/128/F20.jpg"
+                    }
+                  }
+                },
+                {
+                  "instanceId": "furn-mxhb1n0m-22",
+                  "productId": "FEN-SD-02",
+                  "x": 4.01,
+                  "y": 0.02,
+                  "z": -1.48,
+                  "rotation": 0,
+                  "color": "#222222",
+                  "swatches": {
+                    "option1": {
+                      "code": "F20",
+                      "hsl": "#222222",
+                      "name": "Asteroid Aluminium",
+                      "status": "active",
+                      "swatchcolor": "#3f3e43",
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/F20/128/F20.jpg"
+                    }
+                  }
                 }
               ],
               "hasSubSpaces": false,
               "subSpaces": [],
               "wallMaterial": null,
-              "subFloors": [],
-              "walls": []
+              "subFloors": [
+                {
+                  "id": "subfloor-mxhav54d-18",
+                  "name": "Sub-floor 1",
+                  "points": [
+                    [
+                      -5,
+                      -3
+                    ],
+                    [
+                      5,
+                      -3
+                    ],
+                    [
+                      5,
+                      -0.9
+                    ],
+                    [
+                      -5,
+                      -0.9
+                    ],
+                    [
+                      -5,
+                      -1.3
+                    ]
+                  ],
+                  "material": "oak",
+                  "elevation": 0.02
+                }
+              ],
+              "walls": [
+                {
+                  "id": "wall-mxhaxurz-19",
+                  "name": "Wall 1",
+                  "points": [
+                    [
+                      -5,
+                      -0.9
+                    ],
+                    [
+                      1.3,
+                      -0.9
+                    ],
+                    [
+                      1.2,
+                      -0.9
+                    ]
+                  ],
+                  "material": "wall-wood-oak",
+                  "height": 0.8,
+                  "thickness": 0.05
+                }
+              ]
             },
             {
               "id": "sub-president-suite",
@@ -6052,7 +6217,7 @@
                 {
                   "instanceId": "sub-president-suite-item-8",
                   "productId": "VENTO-03",
-                  "x": -1.8,
+                  "x": -1.85,
                   "y": 0,
                   "z": 0.03,
                   "rotation": 0,
@@ -6121,12 +6286,12 @@
                       "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/T3/128/T3.jpg"
                     },
                     "option2": {
-                      "code": "FAU40",
+                      "code": "FAU33",
                       "hsl": "#ffffff",
-                      "name": "Outdoor Luxe Senda Liquen",
+                      "name": "Outdoor Luxe Senda Dragon",
                       "status": "active",
                       "swatchcolor": "#ffffff",
-                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/FAU40/128/FAU40.jpg"
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/FAU33/128/FAU33.jpg"
                     }
                   }
                 },
@@ -6148,12 +6313,12 @@
                       "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/T3/128/T3.jpg"
                     },
                     "option2": {
-                      "code": "FAU40",
+                      "code": "FAU33",
                       "hsl": "#ffffff",
-                      "name": "Outdoor Luxe Senda Liquen",
+                      "name": "Outdoor Luxe Senda Dragon",
                       "status": "active",
                       "swatchcolor": "#ffffff",
-                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/FAU40/128/FAU40.jpg"
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/FAU33/128/FAU33.jpg"
                     }
                   }
                 },
@@ -6175,21 +6340,21 @@
                       "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/T3/128/T3.jpg"
                     },
                     "option2": {
-                      "code": "FAU40",
+                      "code": "FAU33",
                       "hsl": "#ffffff",
-                      "name": "Outdoor Luxe Senda Liquen",
+                      "name": "Outdoor Luxe Senda Dragon",
                       "status": "active",
                       "swatchcolor": "#ffffff",
-                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/FAU40/128/FAU40.jpg"
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/FAU33/128/FAU33.jpg"
                     }
                   }
                 },
                 {
                   "instanceId": "sub-president-suite-item-13",
                   "productId": "VENTO-01",
-                  "x": 5.05,
+                  "x": 5.049,
                   "y": 0,
-                  "z": -2.4,
+                  "z": -2.353,
                   "rotation": -1.571,
                   "color": "#C4A56B",
                   "swatches": {
@@ -6202,12 +6367,12 @@
                       "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/T3/128/T3.jpg"
                     },
                     "option2": {
-                      "code": "FAU40",
+                      "code": "FAU33",
                       "hsl": "#ffffff",
-                      "name": "Outdoor Luxe Senda Liquen",
+                      "name": "Outdoor Luxe Senda Dragon",
                       "status": "active",
                       "swatchcolor": "#ffffff",
-                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/FAU40/128/FAU40.jpg"
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/FAU33/128/FAU33.jpg"
                     }
                   }
                 },
@@ -6229,12 +6394,12 @@
                       "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/T3/128/T3.jpg"
                     },
                     "option2": {
-                      "code": "FAU40",
+                      "code": "FAU33",
                       "hsl": "#ffffff",
-                      "name": "Outdoor Luxe Senda Liquen",
+                      "name": "Outdoor Luxe Senda Dragon",
                       "status": "active",
                       "swatchcolor": "#ffffff",
-                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/FAU40/128/FAU40.jpg"
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/FAU33/128/FAU33.jpg"
                     }
                   }
                 },
@@ -6245,7 +6410,7 @@
                   "y": 0,
                   "z": 0.547,
                   "rotation": -1.571,
-                  "color": "#C4A56B",
+                  "color": "#ffffff",
                   "swatches": {
                     "option1": {
                       "code": "T3",
@@ -6256,12 +6421,12 @@
                       "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/T3/128/T3.jpg"
                     },
                     "option2": {
-                      "code": "FAU40",
+                      "code": "FAU33",
                       "hsl": "#ffffff",
-                      "name": "Outdoor Luxe Senda Liquen",
+                      "name": "Outdoor Luxe Senda Dragon",
                       "status": "active",
                       "swatchcolor": "#ffffff",
-                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/FAU40/128/FAU40.jpg"
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/FAU33/128/FAU33.jpg"
                     }
                   }
                 },
@@ -6279,7 +6444,7 @@
                   "instanceId": "sub-president-suite-item-17",
                   "productId": "HIRO-ST",
                   "x": -1.6,
-                  "y": 0,
+                  "y": 0.06,
                   "z": -1.25,
                   "rotation": 0,
                   "color": "#F0DDA5",
@@ -6289,7 +6454,7 @@
                   "instanceId": "sub-president-suite-item-18",
                   "productId": "HIRO-ST",
                   "x": 1.6,
-                  "y": 0,
+                  "y": 0.06,
                   "z": -1.25,
                   "rotation": 0,
                   "color": "#F0DDA5",
@@ -6362,38 +6527,38 @@
                 {
                   "instanceId": "furn-mxh0b5jn-41",
                   "productId": "ELL-ATS",
-                  "x": 4.18,
+                  "x": 2.98,
                   "y": 0,
-                  "z": 2.14,
+                  "z": 1.24,
                   "rotation": 0,
                   "color": "#ffffff",
                   "swatches": {
                     "option1": {
-                      "code": "C5",
+                      "code": "C3",
                       "hsl": "#ffffff",
-                      "name": "Sintered Stone Saint Matt Black 9mm",
-                      "status": "active",
+                      "name": "Ceramic Concrete Matt Grey 9mm",
+                      "status": "discontinued",
                       "swatchcolor": "#ffffff",
-                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/C5/128/C5.jpg"
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/C3/128/C3.jpg"
                     }
                   }
                 },
                 {
                   "instanceId": "furn-mxh0b8ei-42",
                   "productId": "ELL-ATS",
-                  "x": -4.75,
+                  "x": -3.022,
                   "y": 0,
-                  "z": 2.46,
+                  "z": 1.192,
                   "rotation": 0,
                   "color": "#ffffff",
                   "swatches": {
                     "option1": {
-                      "code": "C5",
+                      "code": "C3",
                       "hsl": "#ffffff",
-                      "name": "Sintered Stone Saint Matt Black 9mm",
-                      "status": "active",
+                      "name": "Ceramic Concrete Matt Grey 9mm",
+                      "status": "discontinued",
                       "swatchcolor": "#ffffff",
-                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/C5/128/C5.jpg"
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/C3/128/C3.jpg"
                     }
                   }
                 },
@@ -6569,12 +6734,118 @@
                       "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/C4/128/C4.jpg"
                     }
                   }
+                },
+                {
+                  "instanceId": "furn-mxha6tud-3",
+                  "productId": "CNA-LM",
+                  "x": -0.02,
+                  "y": 0.02,
+                  "z": 1.24,
+                  "rotation": 1.5708,
+                  "color": "#ffffff",
+                  "swatches": {
+                    "option1": {
+                      "code": "T3",
+                      "hsl": "#ffffff",
+                      "name": "Natural Teak Fine Sanded",
+                      "status": "active",
+                      "swatchcolor": "#e9c973",
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/T3/128/T3.jpg"
+                    }
+                  }
+                },
+                {
+                  "instanceId": "furn-mxhadje5-5",
+                  "productId": "PUR-M",
+                  "x": 5,
+                  "y": 0,
+                  "z": 1.99,
+                  "rotation": 0,
+                  "color": "#ffffff",
+                  "swatches": {
+                    "option1": {
+                      "code": "T3",
+                      "hsl": "#ffffff",
+                      "name": "Natural Teak Fine Sanded",
+                      "status": "active",
+                      "swatchcolor": "#e9c973",
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/T3/128/T3.jpg"
+                    }
+                  }
+                },
+                {
+                  "instanceId": "furn-mxhadozi-6",
+                  "productId": "PUR-M",
+                  "x": -5.151,
+                  "y": 0,
+                  "z": 1.934,
+                  "rotation": 0,
+                  "color": "#ffffff",
+                  "swatches": {
+                    "option1": {
+                      "code": "T3",
+                      "hsl": "#ffffff",
+                      "name": "Natural Teak Fine Sanded",
+                      "status": "active",
+                      "swatchcolor": "#e9c973",
+                      "texture": "https://storage.googleapis.com/pimassest1/asset/utils/swatch_option/T3/128/T3.jpg"
+                    }
+                  }
                 }
               ],
               "hasSubSpaces": false,
               "subSpaces": [],
               "wallMaterial": null,
-              "subFloors": [],
+              "subFloors": [
+                {
+                  "id": "subfloor-mxha3blo-2",
+                  "name": "Sub-floor 1",
+                  "points": [
+                    [
+                      -0.4,
+                      0.1
+                    ],
+                    [
+                      0.4,
+                      0.1
+                    ],
+                    [
+                      0.4,
+                      2.3
+                    ],
+                    [
+                      -0.4,
+                      2.3
+                    ]
+                  ],
+                  "material": "terrazzo",
+                  "elevation": 0.02
+                },
+                {
+                  "id": "subfloor-mxhaakyw-4",
+                  "name": "Sub-floor 2",
+                  "points": [
+                    [
+                      -3.7,
+                      -1.4
+                    ],
+                    [
+                      -3.7,
+                      -1.2
+                    ],
+                    [
+                      3.7,
+                      -1.2
+                    ],
+                    [
+                      3.7,
+                      -1.4
+                    ]
+                  ],
+                  "material": "natural-lawn",
+                  "elevation": 0.06
+                }
+              ],
               "walls": [
                 {
                   "id": "wall-mxh7y2e3-18",
