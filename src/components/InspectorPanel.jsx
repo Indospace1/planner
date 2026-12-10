@@ -22,6 +22,7 @@ import {
 } from '../utils/surfaceMaterials'
 import { formatCurrency } from '../services/authService'
 import ProductLibrary from './ProductLibrary'
+import { variantEntriesOf } from './SwatchPopup'
 
 export default function InspectorPanel({
   parentSpace,
@@ -53,25 +54,31 @@ export default function InspectorPanel({
 
       if (!map.has(key)) {
         const resolvedSwatches = getResolvedSwatchesForItem(item, product)
-        const primarySwatch =
-          resolvedSwatches?.option2 ||
-          resolvedSwatches?.option1 ||
-          (resolvedSwatches ? Object.values(resolvedSwatches)[0] : null) ||
-          null
-        const preview = primarySwatch
-          ? getSwatchDisplay(primarySwatch)
-          : {
-              imageUrl: null,
-              color: item.color || product?.defaultColor || '#C8B8A2',
-            }
+        const swatches = product
+          ? variantEntriesOf(product)
+              .map(({ key: optKey, option }) => {
+                const swatch = resolvedSwatches?.[optKey] || option.swatches?.[0]
+                if (!swatch) return null
+                const display = getSwatchDisplay(swatch)
+                const title =
+                  option?.name?.trim() || (optKey === 'option1' ? 'Finish' : 'Secondary finish')
+                const label = `${title}: ${swatch.code ? `${swatch.code} · ` : ''}${swatch.name}`
+                return {
+                  key: optKey,
+                  label,
+                  color: display.color,
+                  imageUrl: display.imageUrl,
+                }
+              })
+              .filter(Boolean)
+          : []
 
         map.set(key, {
           key,
           productId: item.productId,
           product,
           finishLabel,
-          color: preview.color,
-          swatchImage: preview.imageUrl,
+          swatches,
           count: 0,
           firstInstanceId: item.instanceId,
         })
@@ -575,11 +582,32 @@ export default function InspectorPanel({
                                   <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-snug">
                                     {group.product.name}
                                   </div>
-                                  <div className="mt-0.5 text-[10px] leading-relaxed text-slate-500 dark:text-slate-400 break-words">
-                                    <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-300">
+                                  <div className="mt-1 flex items-center gap-1.5 text-[10px] text-slate-500 dark:text-slate-400">
+                                    <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-300 truncate">
                                       {group.product.sku}
-                                    </span>{' '}
-                                    · <span>{group.finishLabel}</span>
+                                    </span>
+                                    {group.swatches.length > 0 && (
+                                      <span className="flex shrink-0 items-center gap-1">
+                                        {group.swatches.map((sw) => (
+                                          <span
+                                            key={sw.key}
+                                            title={sw.label}
+                                            aria-label={sw.label}
+                                            className="inline-block h-3.5 w-3.5 overflow-hidden rounded border border-slate-300 dark:border-slate-600"
+                                            style={{ backgroundColor: sw.color }}
+                                          >
+                                            {sw.imageUrl && (
+                                              <img
+                                                src={sw.imageUrl}
+                                                alt=""
+                                                loading="lazy"
+                                                className="h-full w-full object-cover"
+                                              />
+                                            )}
+                                          </span>
+                                        ))}
+                                      </span>
+                                    )}
                                   </div>
                                 </div>
                               </div>
