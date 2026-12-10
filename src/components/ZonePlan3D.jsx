@@ -10,6 +10,7 @@ import RedrawOnLoad from './RedrawOnLoad'
 import { DrawingPlane } from './DrawingOverlay'
 import { EDGE_KINDS, isSolidWall, wallCutouts, wallLength } from '../utils/zoneShell'
 import { glassMat, openingFittings, SHARED_MATS, wallBodyGeometry } from '../utils/wallMesh'
+import { DrawnWalls, ORBIT_MOUSE, ORBIT_TOUCH, PLAN_MOUSE, PLAN_TOUCH, SubFloorMesh } from './SpaceCanvas3D'
 
 // 3D view of a whole zone: every room's floor in place, the imported walls with real door and window openings
 // (adapted from 2d_floorplan view3d.js buildWall), and the products placed in each room.
@@ -186,11 +187,13 @@ export default function ZonePlan3D({ rooms, shell, bounds, productsMap, isDark, 
       <directionalLight position={[size * 0.6, size * 1.1, size * 0.4]} intensity={isDark ? 1.1 : 1.0} castShadow shadow-mapSize={[2048, 2048]}>
         <orthographicCamera attach="shadow-camera" args={[-size, size, size, -size, 0.1, size * 4]} />
       </directionalLight>
-      {/* Top view is fixed: no orbit, no panning; the wheel still zooms in and out. */}
+      {/* Top view: no orbit; drag (left or right button, or one finger) pans across the plan, the wheel zooms. */}
       <OrbitControls
         makeDefault
         enableRotate={!topView}
-        enablePan={!topView}
+        enablePan
+        mouseButtons={topView ? PLAN_MOUSE : ORBIT_MOUSE}
+        touches={topView ? PLAN_TOUCH : ORBIT_TOUCH}
         maxPolarAngle={Math.PI / 2 - 0.04}
         minDistance={2}
         maxDistance={topView ? size * 12 : size * 3}
@@ -211,6 +214,27 @@ export default function ZonePlan3D({ rooms, shell, bounds, productsMap, isDark, 
         ))}
         {drawing && <DrawingPlane underlay={drawing} opacity={drawingOpacity} />}
         {shell?.walls?.length > 0 && <Walls shell={shell} height={height} />}
+        {/* Each room's own sub-floors and walls (drawn in the room), in the room's frame; a click opens the room. */}
+        {rooms.map(({ space: s, cx, cz }) =>
+          (s.subFloors?.length || s.walls?.length) ? (
+            <group key={`surfaces-${s.id}`} position={[cx, 0, cz]}>
+              {(s.subFloors || []).map((sf) => (
+                <SubFloorMesh
+                  key={sf.id}
+                  subFloor={sf}
+                  isSelected={false}
+                  isDrawMode={false}
+                  isDragging={false}
+                  draggingNodeIndex={null}
+                  onSelect={() => onSelectSpace(s.id)}
+                />
+              ))}
+              {s.walls?.length > 0 && (
+                <DrawnWalls walls={s.walls} selectedId={null} isDrawMode={false} onSelect={() => onSelectSpace(s.id)} />
+              )}
+            </group>
+          ) : null
+        )}
         {rooms.map(({ space: s, cx, cz }) => (
           <group key={`items-${s.id}`} position={[cx, 0, cz]}>
             {(s.items || []).map((item) => {
