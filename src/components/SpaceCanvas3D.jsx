@@ -1,6 +1,6 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { Canvas, useThree } from '@react-three/fiber'
-import { Grid, Html, Line, OrbitControls } from '@react-three/drei'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { Billboard, Grid, Html, Line, OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import {
   Box,
@@ -31,6 +31,8 @@ import {
   findWallMaterial,
   getSurfaceTexture,
 } from '../utils/surfaceMaterials'
+import { openingCutout } from '../utils/zoneShell'
+import { disposeGroup, openingFittings, wallBodyGeometry } from '../utils/wallMesh'
 
 // Turns a screen point (a product dropped from the library) into a floor point in the space, via the camera.
 function DropBridge({ dropRef, invalidateRef }) {
@@ -222,8 +224,11 @@ function SubFloorMesh({
   onSelect,
   onDragMove,
   onNodePointerDown,
+  onMoveStart,
+  registerGroup,
 }) {
   const mat = findFloorMaterial(subFloor.material, floorMaterials)
+  const canMove = Boolean(isSelected && !isDrawMode && onMoveStart)
   const elevation = subFloor.elevation ?? 0.06
   const points = subFloor.points || []
 
@@ -269,13 +274,19 @@ function SubFloorMesh({
   if (!geometry) return null
 
   return (
-    <group>
+    <group ref={(obj) => registerGroup?.(subFloor.id, obj)}>
       <mesh
         geometry={geometry}
         rotation={[-Math.PI / 2, 0, 0]}
         position={[0, 0.002, 0]}
         castShadow
         receiveShadow
+        // Selected: press on the surface and drag to move the whole sub-floor.
+        onPointerDown={(e) => {
+          if (!canMove || e.button !== 0 || isDragging) return
+          e.stopPropagation()
+          onMoveStart(subFloor.id, e.nativeEvent)
+        }}
         onClick={(e) => {
           if (isDrawMode || isDragging) return
           e.stopPropagation()
@@ -291,7 +302,7 @@ function SubFloorMesh({
         onPointerOver={(e) => {
           if (isDrawMode || isDragging) return
           e.stopPropagation()
-          document.body.style.cursor = 'pointer'
+          document.body.style.cursor = canMove ? 'move' : 'pointer'
         }}
         onPointerOut={() => {
           if (!isDrawMode && !isDragging) document.body.style.cursor = 'auto'
@@ -319,9 +330,11 @@ function SubFloorMesh({
         points.map(([x, z], idx) => {
           const isActive = draggingNodeIndex === idx
           return (
-            <mesh
+            <PointHandle
               key={`sf-node-${subFloor.id}-${idx}`}
               position={[x, elevation + 0.09, z]}
+              color={isActive ? '#10b981' : '#d97706'}
+              hot={isActive}
               onPointerDown={(e) => {
                 if (e.button !== 0) return
                 e.stopPropagation()
@@ -335,22 +348,22 @@ function SubFloorMesh({
               onPointerOut={() => {
                 if (draggingNodeIndex === null) document.body.style.cursor = 'auto'
               }}
-            >
-              <sphereGeometry args={[isActive ? 0.3 : 0.24, 16, 16]} />
-              <meshBasicMaterial color={isActive ? '#10b981' : '#f59e0b'} />
-            </mesh>
+            />
           )
         })}
     </group>
   )
 }
 
+// One straight piece of a drawn wall. Its doors and windows ({ t, width, type, sill?, height? }, t along this
+// piece) are real holes with a door leaf or glazed window, as in the zone's 3D plan (utils/wallMesh.js).
 function DrawnWallSegment({
   start,
   end,
   height,
   thickness,
   wallMat,
+  openings,
   isSelected,
   isDrawMode,
   onSelectWall,
@@ -360,13 +373,28 @@ function DrawnWallSegment({
   const length = Math.hypot(dx, dz)
 
   const isCurtain = Boolean(wallMat?.transparent)
-  const effectiveThickness = thickness
+  const ext = thickness * 0.2 // each end reaches a little past its point, so pieces meet at the corners
 
+  const cutouts = useMemo(
+    () => (length < 0.05 ? [] : (openings || []).map((o) => openingCutout(o, length, height)).filter(Boolean)),
+    [openings, length, height]
+  )
+  const geometry = useMemo(
+    () => (length < 0.05 ? null : wallBodyGeometry(length, height, thickness, cutouts, ext)),
+    [length, height, thickness, cutouts, ext]
+  )
+  const fittings = useMemo(() => (cutouts.length ? openingFittings(cutouts, thickness) : null), [cutouts, thickness])
+  useEffect(() => () => geometry?.dispose(), [geometry])
+  useEffect(() => () => fittings && disposeGroup(fittings), [fittings])
+
+  // The body's UVs are in meters: one pattern tile per unitW along the wall, one over its height (as before).
   const texture = useMemo(() => {
     if (!wallMat || length < 0.05) return null
     const unitW = isCurtain ? 1.8 : 2.2
-    return getSurfaceTexture(wallMat, Math.max(1, length / unitW), 1)
-  }, [wallMat, length, isCurtain])
+    const tex = getSurfaceTexture(wallMat, 1, 1)
+    tex?.repeat.set(1 / unitW, 1 / height)
+    return tex
+  }, [wallMat, length, height, isCurtain])
 
   useEffect(() => {
     return () => {
@@ -374,7 +402,7 @@ function DrawnWallSegment({
     }
   }, [texture])
 
-  if (length < 0.05) return null
+  if (!geometry) return null
 
   const mx = (start[0] + end[0]) / 2
   const mz = (start[1] + end[1]) / 2
@@ -383,27 +411,27 @@ function DrawnWallSegment({
   // For the walls view (WallsView.jsx): middle, facing direction, and whether it is a low wall that never blocks.
   const wallView = { mid: [mx, mz], n: [-dz / length, dx / length], low: height < 1.3 }
 
+  // The group starts at the piece's start point, x along it (the frame utils/wallMesh.js builds in).
   return (
-    <group position={[mx, 0, mz]} rotation={[0, angle, 0]} userData={{ wallView }}>
-      <mesh
-        position={[0, height / 2, 0]}
-        castShadow={!isCurtain}
-        receiveShadow
-        onClick={(e) => {
-          if (isDrawMode) return
-          e.stopPropagation()
-          onSelectWall()
-        }}
-        onPointerOver={(e) => {
-          if (isDrawMode) return
-          e.stopPropagation()
-          document.body.style.cursor = 'pointer'
-        }}
-        onPointerOut={() => {
-          if (!isDrawMode) document.body.style.cursor = 'auto'
-        }}
-      >
-        <boxGeometry args={[length + effectiveThickness * 0.4, height, effectiveThickness]} />
+    <group
+      position={[start[0], 0, start[1]]}
+      rotation={[0, angle, 0]}
+      userData={{ wallView }}
+      onClick={(e) => {
+        if (isDrawMode) return
+        e.stopPropagation()
+        onSelectWall()
+      }}
+      onPointerOver={(e) => {
+        if (isDrawMode) return
+        e.stopPropagation()
+        document.body.style.cursor = 'pointer'
+      }}
+      onPointerOut={() => {
+        if (!isDrawMode) document.body.style.cursor = 'auto'
+      }}
+    >
+      <mesh geometry={geometry} castShadow={!isCurtain} receiveShadow>
         <meshStandardMaterial
           key={`${wallMat?.id || 'default'}-${length.toFixed(2)}`}
           map={texture}
@@ -414,23 +442,24 @@ function DrawnWallSegment({
           opacity={wallMat?.opacity ?? 1}
         />
       </mesh>
+      {fittings && <primitive object={fittings} />}
 
       {isCurtain && (
         <>
-          <mesh position={[0, height + 0.035, 0]}>
-            <boxGeometry args={[length + effectiveThickness * 0.5, 0.07, effectiveThickness + 0.04]} />
+          <mesh position={[length / 2, height + 0.035, 0]}>
+            <boxGeometry args={[length + thickness * 0.5, 0.07, thickness + 0.04]} />
             <meshStandardMaterial color={frameColor} roughness={0.35} metalness={0.65} />
           </mesh>
-          <mesh position={[0, 0.035, 0]}>
-            <boxGeometry args={[length + effectiveThickness * 0.5, 0.07, effectiveThickness + 0.04]} />
+          <mesh position={[length / 2, 0.035, 0]}>
+            <boxGeometry args={[length + thickness * 0.5, 0.07, thickness + 0.04]} />
             <meshStandardMaterial color={frameColor} roughness={0.35} metalness={0.65} />
           </mesh>
         </>
       )}
 
       {isSelected && (
-        <mesh position={[0, height + (isCurtain ? 0.09 : 0.03), 0]}>
-          <boxGeometry args={[length + effectiveThickness * 0.6, 0.05, effectiveThickness + 0.06]} />
+        <mesh position={[length / 2, height + (isCurtain ? 0.09 : 0.03), 0]}>
+          <boxGeometry args={[length + thickness * 0.6, 0.05, thickness + 0.06]} />
           <meshBasicMaterial color="#f59e0b" />
         </mesh>
       )}
@@ -438,11 +467,23 @@ function DrawnWallSegment({
   )
 }
 
+const NO_OPENINGS = []
+
 function DrawnWallMesh({ wall, isSelected, isDrawMode, onSelect }) {
   const wallMat = findWallMaterial(wall.material) || findWallMaterial('wall-wpc-teak')
   const points = wall.points || []
   const height = wall.height ?? 3.0
   const thickness = wall.thickness ?? 0.16
+  // Openings grouped by the piece they sit on ({ seg, t, width, type, ... }; seg 0 when missing).
+  const openingsBySeg = useMemo(() => {
+    const by = new Map()
+    for (const o of wall.openings || []) {
+      const seg = o.seg | 0
+      if (!by.has(seg)) by.set(seg, [])
+      by.get(seg).push(o)
+    }
+    return by
+  }, [wall.openings])
 
   if (points.length < 2) return null
 
@@ -458,6 +499,7 @@ function DrawnWallMesh({ wall, isSelected, isDrawMode, onSelect }) {
           height={height}
           thickness={thickness}
           wallMat={wallMat}
+          openings={openingsBySeg.get(idx) || NO_OPENINGS}
           isSelected={isSelected}
           isDrawMode={isDrawMode}
           onSelectWall={() => onSelect({ type: 'wall', id: wall.id })}
@@ -466,6 +508,59 @@ function DrawnWallMesh({ wall, isSelected, isDrawMode, onSelect }) {
       {isSelected && (
         <Line points={baseLine} color="#f59e0b" lineWidth={3} />
       )}
+    </group>
+  )
+}
+
+// A point handle (drawing points, sub-floor corners): a white dot with a coloured ring that keeps the same size on
+// screen at any zoom, always faces the camera and draws on top. radius is in screen pixels; the invisible hit disc
+// is a little larger so it is easy to grab.
+const HANDLE_ORDER = 1000
+function PointHandle({ position, color, radius = 6, filled = false, ring = false, hot = false, opacity = 1, onPointerDown, onClick, onPointerOver, onPointerOut }) {
+  const ref = useRef()
+  const [hover, setHover] = useState(false)
+  const invalidate = useThree((s) => s.invalidate)
+  useEffect(() => { invalidate() }, [hover, hot, invalidate]) // the size changes in useFrame, so ask for a frame
+  const v = useMemo(() => new THREE.Vector3(), [])
+  useFrame(({ camera, size }) => {
+    const g = ref.current
+    if (!g) return
+    g.getWorldPosition(v)
+    const dist = camera.position.distanceTo(v)
+    const perPx = camera.isPerspectiveCamera
+      ? (2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / size.height
+      : (camera.top - camera.bottom) / camera.zoom / size.height
+    const s = perPx * (hot || hover ? 1.25 : 1)
+    if (g.scale.x !== s) g.scale.setScalar(s)
+  })
+  const interactive = Boolean(onPointerDown || onClick)
+  return (
+    <group position={position}>
+      <Billboard>
+        <group ref={ref}>
+          {interactive && (
+            <mesh
+              onPointerDown={onPointerDown}
+              onClick={onClick}
+              onPointerOver={(e) => { setHover(true); onPointerOver?.(e) }}
+              onPointerOut={(e) => { setHover(false); onPointerOut?.(e) }}
+            >
+              <circleGeometry args={[radius + 5, 24]} />
+              <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+            </mesh>
+          )}
+          <mesh renderOrder={HANDLE_ORDER}>
+            {ring ? <ringGeometry args={[radius - 2, radius, 40]} /> : <circleGeometry args={[radius, 32]} />}
+            <meshBasicMaterial color={color} transparent opacity={opacity} depthTest={false} depthWrite={false} />
+          </mesh>
+          {!filled && !ring && (
+            <mesh renderOrder={HANDLE_ORDER + 1}>
+              <circleGeometry args={[radius - 2.5, 32]} />
+              <meshBasicMaterial color="#ffffff" transparent opacity={opacity} depthTest={false} depthWrite={false} />
+            </mesh>
+          )}
+        </group>
+      </Billboard>
     </group>
   )
 }
@@ -549,10 +644,14 @@ function DraftDrawOverlay({
       {draftPoints.map(([x, z], idx) => {
         const isActive = draggingNodeIndex === idx
         const isClosableStart = !isWall && idx === 0 && draftPoints.length >= 3
+        // The first point is green (click it to close the shape); the others take the tool's colour.
         return (
-          <mesh
+          <PointHandle
             key={`draft-node-${idx}`}
             position={[x, 0.12, z]}
+            color={isActive || idx === 0 ? '#10b981' : isWall ? '#0284c7' : '#d97706'}
+            radius={idx === 0 ? 7 : 6}
+            hot={isActive}
             onPointerDown={(e) => {
               if (e.button !== 0) return
               e.stopPropagation()
@@ -573,31 +672,17 @@ function DraftDrawOverlay({
             onPointerOut={() => {
               if (draggingNodeIndex === null) document.body.style.cursor = 'auto'
             }}
-          >
-            <sphereGeometry args={[isActive ? 0.3 : 0.25, 16, 16]} />
-            <meshBasicMaterial
-              color={
-                isActive
-                  ? '#22c55e'
-                  : idx === 0
-                  ? '#10b981'
-                  : isWall
-                  ? '#0284c7'
-                  : '#f59e0b'
-              }
-            />
-          </mesh>
+          />
         )
       })}
       {showHover && (
-        <mesh position={[hoverPoint[0], 0.1, hoverPoint[1]]}>
-          <sphereGeometry args={[0.15, 12, 12]} />
-          <meshBasicMaterial
-            color={isWall ? '#38bdf8' : '#fbbf24'}
-            transparent
-            opacity={0.75}
-          />
-        </mesh>
+        <PointHandle
+          position={[hoverPoint[0], 0.1, hoverPoint[1]]}
+          color={isWall ? '#0284c7' : '#d97706'}
+          radius={3.5}
+          filled
+          opacity={0.7}
+        />
       )}
       {linePts.length >= 2 && (
         <Line
@@ -654,6 +739,7 @@ export default function SpaceCanvas3D({
   const [fitKey, setFitKey] = useState(0) // bumped by Shift+Z to re-frame the camera
   const [drawMode, setDrawMode] = useState(null) // null | 'subfloor' | 'wall'
   const [draftPoints, setDraftPoints] = useState([])
+  const [snapMark, setSnapMark] = useState(null) // { x, z, kind } where the last drawing point snapped, or null
   const [hoverPoint, setHoverPoint] = useState(null)
   const [cursorPos, setCursorPos] = useState(null)
   const [drawNotice, setDrawNotice] = useState(null)
@@ -701,6 +787,14 @@ export default function SpaceCanvas3D({
   const invalidateRef = useRef(null)
   const itemGroupsRef = useRef(new Map()) // instanceId -> three.js group, moved directly while dragging
   const itemDragRef = useRef(null)
+  const subFloorGroupsRef = useRef(new Map()) // sub-floor id -> three.js group, moved directly while dragging
+  const registerSubFloor = useMemo(
+    () => (id, obj) => {
+      if (obj) subFloorGroupsRef.current.set(id, obj)
+      else subFloorGroupsRef.current.delete(id)
+    },
+    []
+  )
   const registerGroup = useMemo(
     () => (id, obj) => {
       if (obj) itemGroupsRef.current.set(id, obj)
@@ -759,6 +853,7 @@ export default function SpaceCanvas3D({
     setDrawMode(null)
     updateDraftPoints([])
     setHoverPoint(null)
+    setSnapMark(null)
     setDraggingId(null)
     setDraggingNode(null)
   }, [activeSpace?.id])
@@ -815,6 +910,7 @@ export default function SpaceCanvas3D({
     setDrawMode(mode)
     updateDraftPoints([])
     setHoverPoint(null)
+    setSnapMark(null)
     setDraggingNode(null)
     onSelectItem(null)
     onOpenSurfaceTab?.(mode === 'wall' ? 'wall' : 'floor')
@@ -825,6 +921,7 @@ export default function SpaceCanvas3D({
     setDrawMode(null)
     updateDraftPoints([])
     setHoverPoint(null)
+    setSnapMark(null)
     setDraggingNode(null)
     setViewMode('3d')
   }
@@ -867,15 +964,110 @@ export default function SpaceCanvas3D({
     }
   }
 
-  const getSnappedPoint = (e) => {
-    const snap = Math.max(width, depth) > 60 ? 1 : 0.5
+  // Drawing snap, adapted from 2d_floorplan (editor2d.js snapPoint): first to the corners of walls, floors,
+  // sub-floors and the points drawn so far; then onto the line of a wall or the floor's edge; then to the grid,
+  // keeping a nearly straight line from the previous point straight. Hold Alt to place freely.
+  //   skip: the point being dragged ({ kind: 'draft', index } or { kind: 'subfloor', subFloorId, index }), so it
+  //   does not snap to where it was. ortho: lock to the previous draft point (only when adding a point).
+  // Returns [x, z] and sets snapMark ({ x, z, kind: 'point' | 'line' } or null) for the green ring.
+  const markSnap = (m) =>
+    setSnapMark((prev) =>
+      prev === m || (prev && m && prev.x === m.x && prev.z === m.z && prev.kind === m.kind) ? prev : m
+    )
+  const snapGeometry = () => {
+    const pts = []
+    const segs = []
+    const corners =
+      floorPolygon?.length >= 3
+        ? floorPolygon
+        : [[-width / 2, -depth / 2], [width / 2, -depth / 2], [width / 2, depth / 2], [-width / 2, depth / 2]]
+    corners.forEach((p, i) => {
+      pts.push({ p, skip: false })
+      segs.push([p, corners[(i + 1) % corners.length]])
+    })
+    walls.forEach((w) => {
+      const wp = w.points || []
+      wp.forEach((p, i) => {
+        pts.push({ p, skip: false })
+        if (i > 0) segs.push([wp[i - 1], p])
+      })
+    })
+    subFloors.forEach((sf) => {
+      ;(sf.points || []).forEach((p, i) => {
+        pts.push({ p, skip: draggingNode?.kind === 'subfloor' && draggingNode.subFloorId === sf.id && draggingNode.index === i })
+      })
+    })
+    draftPointsRef.current.forEach((p, i) => {
+      pts.push({ p, skip: draggingNode?.kind === 'draft' && draggingNode.index === i })
+    })
+    return { pts: pts.filter((c) => !c.skip).map((c) => c.p), segs }
+  }
+
+  const getSnappedPoint = (e, { ortho = false } = {}) => {
+    const big = Math.max(width, depth) > 60
+    const grid = big ? 0.5 : 0.1
     const halfW = width / 2
     const halfD = depth / 2
-    const clampedX = Math.max(-halfW, Math.min(halfW, e.point.x))
-    const clampedZ = Math.max(-halfD, Math.min(halfD, e.point.z))
-    const sx = Number((Math.round(clampedX / snap) * snap).toFixed(2))
-    const sz = Number((Math.round(clampedZ / snap) * snap).toFixed(2))
-    return [sx, sz]
+    const clamp = (x, z) => [Math.max(-halfW, Math.min(halfW, x)), Math.max(-halfD, Math.min(halfD, z))]
+    const round2 = (v) => Number(v.toFixed(2))
+    const [px, pz] = clamp(e.point.x, e.point.z)
+    const free = Boolean(e.nativeEvent?.altKey ?? e.altKey)
+
+    // About 12 screen pixels, in meters at the floor under the pointer.
+    const cam = e.camera
+    const dist = cam ? cam.position.distanceTo(e.point) : 10
+    const fov = THREE.MathUtils.degToRad(cam?.fov || 50)
+    const viewH = rootRef.current?.clientHeight || 800
+    const tol = Math.max(0.05, ((2 * dist * Math.tan(fov / 2)) / viewH) * 12)
+
+    const geom = free ? null : snapGeometry()
+    if (geom) {
+      let best = null
+      for (const [x, z] of geom.pts) {
+        const d = Math.hypot(x - px, z - pz)
+        if (d < tol && (!best || d < best.d)) best = { d, x, z }
+      }
+      if (best) {
+        markSnap({ x: best.x, z: best.z, kind: 'point' })
+        return [round2(best.x), round2(best.z)]
+      }
+    }
+
+    let x = px
+    let z = pz
+    if (geom) {
+      x = Math.round(px / grid) * grid
+      z = Math.round(pz / grid) * grid
+      const prev = draftPointsRef.current[draftPointsRef.current.length - 1]
+      if (ortho && prev) {
+        const dx = px - prev[0], dz = pz - prev[1]
+        const ang = Math.abs(Math.atan2(dz, dx)) % (Math.PI / 2)
+        const off = Math.min(ang, Math.PI / 2 - ang)
+        if (off < THREE.MathUtils.degToRad(4) && Math.hypot(dx, dz) > 0.2) {
+          if (Math.abs(dx) > Math.abs(dz)) z = prev[1]
+          else x = prev[0]
+        }
+      }
+      // Onto a wall line or the floor's edge (a T-junction), when one passes close by.
+      let near = null
+      for (const [a, b] of geom.segs) {
+        const sx = b[0] - a[0], sz = b[1] - a[1]
+        const l2 = sx * sx + sz * sz
+        if (l2 < 1e-6) continue
+        const t = Math.max(0, Math.min(1, ((x - a[0]) * sx + (z - a[1]) * sz) / l2))
+        const qx = a[0] + sx * t, qz = a[1] + sz * t
+        const d = Math.hypot(qx - x, qz - z)
+        if (d < tol * 0.7 && (!near || d < near.d)) near = { d, x: qx, z: qz }
+      }
+      if (near) {
+        markSnap({ x: near.x, z: near.z, kind: 'line' })
+        const [cx, cz] = clamp(near.x, near.z)
+        return [round2(cx), round2(cz)]
+      }
+    }
+    markSnap(null)
+    const [cx, cz] = clamp(x, z)
+    return [round2(cx), round2(cz)]
   }
 
   const applyDrawing = (pointsOverride = null) => {
@@ -900,7 +1092,7 @@ export default function SpaceCanvas3D({
     if (justDraggedRef.current) return
     if (isDrawMode) {
       if (e.button !== 0) return
-      const [sx, sz] = getSnappedPoint(e)
+      const [sx, sz] = getSnappedPoint(e, { ortho: true })
       updateDraftPoints((prev) => {
         const last = prev[prev.length - 1]
         if (last && last[0] === sx && last[1] === sz) return prev
@@ -917,7 +1109,7 @@ export default function SpaceCanvas3D({
     if (justDraggedRef.current) return
     if (!isDrawMode) return
     if (e.button !== 0) return
-    const [sx, sz] = getSnappedPoint(e)
+    const [sx, sz] = getSnappedPoint(e, { ortho: true })
     const current = draftPointsRef.current
     const last = current[current.length - 1]
     const nextPts =
@@ -1006,6 +1198,77 @@ export default function SpaceCanvas3D({
     itemDragRef.current = { cancel: onCancel }
     setDraggingId(id)
     document.body.style.cursor = 'grabbing'
+  }
+
+  // Moving a selected sub-floor: drag its surface. Like a product drag, it follows the pointer on the floor plane,
+  // moves directly in the scene, and is saved once on release (one undo step); Esc cancels. The move snaps to the
+  // 10 cm grid (Alt for free) and keeps the whole sub-floor inside the space.
+  const startSubFloorMove = (id, ev) => {
+    const sf = subFloors.find((s) => s.id === id)
+    const hit = ev && dropRef.current?.(ev.clientX, ev.clientY)
+    const pts = sf?.points || []
+    if (!sf || pts.length < 3 || !hit || !onUpdateSubFloor) return
+    freezeCamera()
+    const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1])
+    // How far it may go each way before an edge leaves the space.
+    const lim = {
+      x0: -width / 2 - Math.min(...xs), x1: width / 2 - Math.max(...xs),
+      z0: -depth / 2 - Math.min(...zs), z1: depth / 2 - Math.max(...zs),
+    }
+    const grid = Math.max(width, depth) > 60 ? 0.5 : 0.1
+    const d = { startX: ev.clientX, startY: ev.clientY, hit, dx: 0, dz: 0, moved: false, raf: 0, last: null }
+    const place = () => {
+      d.raf = 0
+      const p = d.last && dropRef.current?.(d.last.clientX, d.last.clientY)
+      const obj = subFloorGroupsRef.current.get(id)
+      if (!p || !obj) return
+      let dx = p.x - d.hit.x, dz = p.z - d.hit.z
+      if (!d.last.altKey) { dx = Math.round(dx / grid) * grid; dz = Math.round(dz / grid) * grid }
+      d.dx = Math.max(lim.x0, Math.min(lim.x1, dx))
+      d.dz = Math.max(lim.z0, Math.min(lim.z1, dz))
+      obj.position.set(d.dx, 0, d.dz)
+      invalidateRef.current?.()
+    }
+    const onMove = (e) => {
+      if (!d.moved) {
+        if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < 3) return
+        d.moved = true
+        justDraggedRef.current = true
+        document.body.style.cursor = 'grabbing'
+      }
+      d.last = { clientX: e.clientX, clientY: e.clientY, altKey: e.altKey }
+      if (!d.raf) d.raf = requestAnimationFrame(place)
+    }
+    const finish = (commit) => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onCancel)
+      window.removeEventListener('keydown', onKey, true)
+      if (d.raf) { cancelAnimationFrame(d.raf); place() }
+      itemDragRef.current = null
+      subFloorGroupsRef.current.get(id)?.position.set(0, 0, 0) // the saved points carry the move from here
+      if (d.moved && commit && (d.dx || d.dz)) {
+        const r2 = (v) => Number(v.toFixed(2))
+        onUpdateSubFloor(id, { points: pts.map(([x, z]) => [r2(x + d.dx), r2(z + d.dz)]) })
+      }
+      invalidateRef.current?.()
+      releaseCamera()
+      document.body.style.cursor = 'auto'
+      window.setTimeout(() => { justDraggedRef.current = false }, 0)
+    }
+    const onUp = () => finish(true)
+    const onCancel = () => finish(false)
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      e.preventDefault()
+      finish(false)
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onCancel)
+    window.addEventListener('keydown', onKey, true)
+    itemDragRef.current = { cancel: onCancel }
   }
 
   // Rotate drag from the selection ring (like 2d_floorplan's rotate handle): the product turns by the angle the
@@ -1112,7 +1375,7 @@ export default function SpaceCanvas3D({
       return
     }
     if (isDrawMode) {
-      const [sx, sz] = getSnappedPoint(e)
+      const [sx, sz] = getSnappedPoint(e, { ortho: true })
       setHoverPoint((prev) => (prev && prev[0] === sx && prev[1] === sz ? prev : [sx, sz]))
       return
     }
@@ -1388,8 +1651,8 @@ export default function SpaceCanvas3D({
         <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-10 flex items-center gap-3 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-amber-300 dark:border-amber-500/40 px-4 py-2.5 shadow-xl dark:shadow-2xl">
           <span className="text-xs text-slate-700 dark:text-slate-200 whitespace-nowrap">
             {drawMode === 'wall'
-              ? `Click points to draw wall · Drag nodes to adjust · Double-click to apply (${draftPoints.length} pts)`
-              : `Click points to draw sub-floor · Drag nodes to adjust · Click green node or double-click to apply (${draftPoints.length} pts)`}
+              ? `Click points to draw wall · Drag nodes to adjust · Double-click to apply, or click the green node to close · Alt: no snap (${draftPoints.length} pts)`
+              : `Click points to draw sub-floor · Drag nodes to adjust · Click green node or double-click to apply · Alt: no snap (${draftPoints.length} pts)`}
           </span>
           <div className="h-4 w-px bg-slate-200 dark:bg-slate-700" />
           <button
@@ -1589,6 +1852,8 @@ export default function SpaceCanvas3D({
               setDraggingNode({ kind: 'subfloor', subFloorId, index: idx })
               document.body.style.cursor = 'grabbing'
             }}
+            onMoveStart={onUpdateSubFloor ? startSubFloorMove : undefined}
+            registerGroup={registerSubFloor}
           />
         ))}
 
@@ -1621,15 +1886,20 @@ export default function SpaceCanvas3D({
               document.body.style.cursor = 'grabbing'
             }}
             onNodeClick={(idx) => {
-              if (
-                drawMode === 'subfloor' &&
-                idx === 0 &&
-                draftPointsRef.current.length >= 3 &&
-                !nodeMovedRef.current
-              ) {
-                applyDrawing(draftPointsRef.current)
-              }
+              if (idx !== 0 || draftPointsRef.current.length < 3 || nodeMovedRef.current) return
+              if (drawMode === 'subfloor') applyDrawing(draftPointsRef.current)
+              // A wall closes into a loop when its first point is clicked again.
+              else if (drawMode === 'wall') applyDrawing([...draftPointsRef.current, draftPointsRef.current[0]])
             }}
+          />
+        )}
+        {/* Where the drawing point snapped: a ring on a corner, a smaller one on a wall or floor edge. */}
+        {isDrawMode && snapMark && hoverPoint && (
+          <PointHandle
+            position={[snapMark.x, 0.11, snapMark.z]}
+            color="#16a34a"
+            radius={snapMark.kind === 'point' ? 11 : 8}
+            ring
           />
         )}
 

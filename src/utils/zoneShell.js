@@ -17,22 +17,29 @@ export const EDGE_KINDS = {
 export const isSolidWall = (w) => !w.kind || w.kind === 'solid'
 export const wallLength = (w) => Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y)
 
-// The openings on wall wi, as positions along it: { oi, c (center, m from a), half, sill, top, type }.
-// height caps the top, so a lowered wall still shows its doors cut to fit.
+// One opening ({ t: 0-1 along the wall, width, type, sill?, height? }) on a wall of length len and height H, as
+// { c (center, m from the start), half, sill, top, type }, or null when it does not fit. H caps the top, so a
+// lowered wall still shows its doors cut to fit.
+export function openingCutout(o, len, H) {
+  const type = o.type === 'window' ? 'window' : 'door'
+  const spec = OPENING[type]
+  const half = Math.min(o.width || spec.width, len - 0.1) / 2
+  if (half <= 0.05) return null
+  const c = Math.min(Math.max(o.t * len, half + 0.05), len - half - 0.05)
+  const sill = o.sill ?? spec.sill
+  const top = Math.min(sill + (o.height ?? spec.height), H - 0.05)
+  if (top <= sill) return null
+  return { c, half, sill, top, type }
+}
+
+// The openings on wall wi, as positions along it: { oi, c, half, sill, top, type }, sorted along the wall.
 export function wallCutouts(shell, wi, height) {
-  const w = shell.walls[wi]
-  const len = wallLength(w)
+  const len = wallLength(shell.walls[wi])
   const out = []
   ;(shell.openings || []).forEach((o, oi) => {
     if (o.wall !== wi) return
-    const spec = OPENING[o.type] || OPENING.door
-    const half = Math.min(o.width || spec.width, len - 0.1) / 2
-    if (half <= 0.05) return
-    const c = Math.min(Math.max(o.t * len, half + 0.05), len - half - 0.05)
-    const sill = spec.sill
-    const top = Math.min(sill + spec.height, height - 0.05)
-    if (top <= sill) return
-    out.push({ oi, c, half, sill, top, type: o.type })
+    const k = openingCutout(o, len, height)
+    if (k) out.push({ oi, ...k })
   })
   return out.sort((p, q) => p.c - q.c)
 }

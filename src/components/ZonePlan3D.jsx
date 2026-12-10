@@ -9,6 +9,7 @@ import CaptureBridge from './CaptureBridge'
 import RedrawOnLoad from './RedrawOnLoad'
 import { DrawingPlane } from './DrawingOverlay'
 import { EDGE_KINDS, isSolidWall, wallCutouts, wallLength } from '../utils/zoneShell'
+import { glassMat, openingFittings, SHARED_MATS, wallBodyGeometry } from '../utils/wallMesh'
 
 // 3D view of a whole zone: every room's floor in place, the imported walls with real door and window openings
 // (adapted from 2d_floorplan view3d.js buildWall), and the products placed in each room.
@@ -16,10 +17,6 @@ import { EDGE_KINDS, isSolidWall, wallCutouts, wallLength } from '../utils/zoneS
 
 const wallMat = new THREE.MeshStandardMaterial({ color: '#ece8df', roughness: 0.9 })
 const capMat = new THREE.MeshStandardMaterial({ color: '#3f3a34', roughness: 0.8 })
-const doorMat = new THREE.MeshStandardMaterial({ color: '#7a4e2d', roughness: 0.65 })
-const trimMat = new THREE.MeshStandardMaterial({ color: '#f5f2ea', roughness: 0.5 })
-const glassMat = new THREE.MeshStandardMaterial({ color: '#bfe3f2', transparent: true, opacity: 0.35, roughness: 0.05, metalness: 0.1 })
-const frameLine = new THREE.LineBasicMaterial({ color: '#5b4636' })
 
 function edgeMesh(w, len, kind) {
   const spec = EDGE_KINDS[kind] || EDGE_KINDS.railing
@@ -52,45 +49,13 @@ function buildWall(shell, wi, height) {
   } else {
     const H = height, T = w.thickness || 0.15
     const ext = T / 2, L = len + 2 * ext
-    const shape = new THREE.Shape([[0, 0], [L, 0], [L, H], [0, H]].map(([x, y]) => new THREE.Vector2(x, y)))
     const cutouts = wallCutouts(shell, wi, H)
-    for (const k of cutouts) {
-      const c = k.c + ext
-      shape.holes.push(new THREE.Path([[c - k.half, k.sill], [c + k.half, k.sill], [c + k.half, k.top], [c - k.half, k.top]].map(([x, y]) => new THREE.Vector2(x, y))))
-    }
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: T, bevelEnabled: false })
-    geo.translate(-ext, 0, -T / 2)
-    const mesh = new THREE.Mesh(geo, wallMat)
+    const mesh = new THREE.Mesh(wallBodyGeometry(len, H, T, cutouts, ext), wallMat)
     mesh.castShadow = mesh.receiveShadow = true
     const cap = new THREE.Mesh(new THREE.BoxGeometry(L, 0.03, T + 0.006), capMat)
     cap.position.set(L / 2 - ext, H + 0.015, 0)
     g = new THREE.Group()
-    g.add(mesh, cap)
-    for (const k of cutouts) {
-      const ow = k.half * 2, oh = k.top - k.sill, cx = k.c, cy = k.sill + oh / 2
-      if (k.type === 'window') {
-        const pane = new THREE.Mesh(new THREE.BoxGeometry(ow, oh, 0.02), glassMat)
-        pane.position.set(cx, cy, 0)
-        const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(ow, oh, T + 0.015)), frameLine)
-        edges.position.set(cx, cy, 0)
-        const mullV = new THREE.Mesh(new THREE.BoxGeometry(0.03, oh, 0.045), doorMat)
-        mullV.position.set(cx, cy, 0)
-        const mullH = new THREE.Mesh(new THREE.BoxGeometry(ow, 0.03, 0.045), doorMat)
-        mullH.position.set(cx, cy, 0)
-        const sill = new THREE.Mesh(new THREE.BoxGeometry(ow + 0.06, 0.035, T + 0.05), trimMat)
-        sill.position.set(cx, k.sill, 0)
-        g.add(pane, edges, mullV, mullH, sill)
-      } else {
-        const frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(ow, oh, T + 0.015)), frameLine)
-        frame.position.set(cx, cy, 0)
-        const leaf = new THREE.Mesh(new THREE.BoxGeometry(ow - 0.04, oh - 0.02, 0.045), doorMat)
-        leaf.position.set(cx, cy, 0)
-        leaf.castShadow = true
-        const knob = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), trimMat)
-        knob.position.set(cx + ow * 0.34, Math.min(cy - 0.05, 1.0), 0.04)
-        g.add(frame, leaf, knob)
-      }
-    }
+    g.add(mesh, cap, openingFittings(cutouts, T))
   }
   g.position.set(w.a.x, 0, w.a.y)
   g.rotation.y = angle
@@ -103,7 +68,7 @@ function buildWall(shell, wi, height) {
 function disposeTree(obj) {
   obj.traverse((o) => {
     o.geometry?.dispose?.()
-    if (o.material && ![wallMat, capMat, doorMat, trimMat, glassMat, frameLine].includes(o.material)) o.material.dispose?.()
+    if (o.material && ![wallMat, capMat, ...SHARED_MATS].includes(o.material)) o.material.dispose?.()
   })
 }
 
