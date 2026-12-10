@@ -1333,7 +1333,7 @@ export default function SpaceCanvas3D({
               title="Draw a floor or deck on this space"
             >
               <PenTool className="h-3.5 w-3.5" />
-              Draw floor
+              Floor
             </button>
             <button
               onClick={() => startDrawMode('wall')}
@@ -1341,7 +1341,7 @@ export default function SpaceCanvas3D({
               title="Draw partition or curtain walls on this space"
             >
               <BrickWall className="h-3.5 w-3.5" />
-              Draw wall
+              Wall
             </button>
           </>
         ) : (

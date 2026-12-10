@@ -46,21 +46,24 @@ export default function SelectedProductCard({ item, product, hidden = false, onR
     onConfigure?.(it.instanceId, btn.getBoundingClientRect())
   }
 
+  const hasConfigure = finishes.length > 0 && Boolean(onConfigure)
+  const hasActions = hasConfigure || Boolean(onRotate || onDuplicate)
+
   return (
     <div
       data-configure-root
       style={{ transitionDuration: `${FADE_MS}ms` }}
-      className={`pointer-events-none absolute bottom-4 right-4 z-10 w-72 rounded-2xl border border-slate-200 dark:border-slate-700/70 bg-white/95 dark:bg-slate-900/90 backdrop-blur-md p-3 shadow-lg dark:shadow-2xl transition-[opacity,transform] ease-out motion-reduce:transition-none ${
+      className={`pointer-events-none absolute bottom-4 right-4 z-10 w-fit min-w-[230px] max-w-[300px] rounded-2xl border border-slate-200 dark:border-slate-700/70 bg-white/95 dark:bg-slate-900/90 backdrop-blur-md p-2.5 shadow-lg dark:shadow-2xl transition-[opacity,transform] ease-out motion-reduce:transition-none ${
         visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
       }`}
     >
       {/* Product, with its current materials as small chips on the right */}
-      <div className="flex items-center gap-2.5 min-w-0">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-1">
+      <div className="flex items-center gap-2 min-w-0">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-0.5">
           {pr.featuredImage ? (
             <img src={pr.featuredImage} alt="" className="h-full w-full object-contain" />
           ) : (
-            <Box className="h-4 w-4 text-slate-400" />
+            <Box className="h-3.5 w-3.5 text-slate-400" />
           )}
         </div>
         <div className="min-w-0 flex-1">
@@ -80,7 +83,7 @@ export default function SelectedProductCard({ item, product, hidden = false, onR
                       onClick={configure}
                       title={label}
                       aria-label={label}
-                      className="h-4 w-4 overflow-hidden rounded border border-slate-300 dark:border-slate-600 transition hover:scale-110 hover:border-amber-400 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                      className="h-3.5 w-3.5 overflow-hidden rounded border border-slate-300 dark:border-slate-600 transition hover:scale-110 hover:border-amber-400 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
                       style={{ backgroundColor: display.color }}
                     >
                       {display.imageUrl && <img src={display.imageUrl} alt="" className="h-full w-full object-cover" />}
@@ -90,7 +93,7 @@ export default function SelectedProductCard({ item, product, hidden = false, onR
               </div>
             )}
           </div>
-          <div className="mt-0.5 text-xs font-bold text-slate-900 dark:text-white truncate">{pr.name}</div>
+          <div className="text-xs font-bold text-slate-900 dark:text-white leading-tight truncate">{pr.name}</div>
           {finishes.length === 0 && (
             <div className="text-[10px] text-slate-500 dark:text-slate-400">
               {pr.isConfiguratorLoaded ? 'Standard finish' : 'Loading finishes…'}
@@ -99,32 +102,28 @@ export default function SelectedProductCard({ item, product, hidden = false, onR
         </div>
       </div>
 
-      {/* Configure: opens the finish pop-up beside the product */}
-      {finishes.length > 0 && onConfigure && (
-        <div className="mt-2.5 border-t border-slate-200/80 dark:border-slate-800 pt-2.5">
-          <button
-            type="button"
-            tabIndex={tab}
-            data-swatch-anchor
-            data-configure-button
-            onClick={configure}
-            aria-expanded={configuring}
-            aria-haspopup="dialog"
-            className={`${interactive} flex w-full items-center justify-center gap-1.5 rounded-lg border py-1.5 text-[11px] font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-              configuring
-                ? 'border-amber-400 bg-amber-100 text-amber-900 dark:border-amber-500/60 dark:bg-amber-500/20 dark:text-amber-200'
-                : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300 dark:hover:bg-amber-500/20'
-            }`}
-          >
-            <Palette className="h-3.5 w-3.5" />
-            Configure product
-          </button>
-        </div>
-      )}
-
-      {/* Rotate */}
-      {(onRotate || onDuplicate) && (
-        <div className={`mt-2.5 flex items-center gap-1.5 border-t border-slate-200/80 dark:border-slate-800 pt-2.5 ${interactive}`}>
+      {/* Single compact action row: Configure + Rotate + Duplicate + Angle */}
+      {hasActions && (
+        <div className={`mt-2 flex items-center gap-1 border-t border-slate-200/80 dark:border-slate-800 pt-2 ${interactive}`}>
+          {hasConfigure && (
+            <button
+              type="button"
+              tabIndex={tab}
+              data-swatch-anchor
+              data-configure-button
+              onClick={configure}
+              aria-expanded={configuring}
+              aria-haspopup="dialog"
+              className={`flex shrink-0 items-center justify-center gap-1 rounded-lg border px-2 py-1 text-[10.5px] font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                configuring
+                  ? 'border-amber-400 bg-amber-100 text-amber-900 dark:border-amber-500/60 dark:bg-amber-500/20 dark:text-amber-200'
+                  : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300 dark:hover:bg-amber-500/20'
+              }`}
+            >
+              <Palette className="h-3 w-3 shrink-0" />
+              Configure
+            </button>
+          )}
           {onRotate && [45, 90].map((deg) => (
             <button
               key={deg}
@@ -132,9 +131,9 @@ export default function SelectedProductCard({ item, product, hidden = false, onR
               tabIndex={tab}
               onClick={() => onRotate(it.instanceId, (it.rotation || 0) + (deg * Math.PI) / 180)}
               title={`Rotate ${deg}°`}
-              className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-700 py-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-200 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              className="flex shrink-0 items-center justify-center gap-0.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-700 px-1.5 py-1 text-[10.5px] font-medium text-slate-700 dark:text-slate-200 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
             >
-              <RotateCw className="h-3 w-3 text-amber-600 dark:text-amber-400" />
+              <RotateCw className="h-2.5 w-2.5 text-amber-600 dark:text-amber-400" />
               +{deg}°
             </button>
           ))}
@@ -145,17 +144,19 @@ export default function SelectedProductCard({ item, product, hidden = false, onR
               onClick={() => onDuplicate(it.instanceId)}
               title="Duplicate (Ctrl+D)"
               aria-label="Duplicate product"
-              className="inline-flex h-[30px] w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              className="inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
             >
-              <Copy className="h-3.5 w-3.5" />
+              <Copy className="h-3 w-3" />
             </button>
           )}
-          <span
-            title="Current rotation"
-            className="shrink-0 rounded-md bg-slate-100 dark:bg-slate-800 px-1.5 py-1 text-[10px] font-mono font-semibold tabular-nums text-slate-500 dark:text-slate-400"
-          >
-            {angleOf(it.rotation)}°
-          </span>
+          {onRotate && (
+            <span
+              title="Current rotation"
+              className="ml-auto shrink-0 rounded-md bg-slate-100 dark:bg-slate-800 px-1.5 py-1 text-[10px] font-mono font-semibold tabular-nums text-slate-500 dark:text-slate-400"
+            >
+              {angleOf(it.rotation)}°
+            </span>
+          )}
         </div>
       )}
     </div>
