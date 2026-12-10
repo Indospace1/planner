@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Box, Copy, Palette, RotateCw } from 'lucide-react'
+import { Box, Copy, Palette, RotateCw, Trash2, X } from 'lucide-react'
 import { getResolvedSwatchesForItem, getSwatchDisplay } from '../utils/materialUtils'
 import { variantEntriesOf } from './SwatchPopup'
 
@@ -16,7 +16,17 @@ const optionTitle = (key, option) =>
 //   onConfigure(instanceId, rect)   opens or closes the finish pop-up; rect is the Configure button's client rect
 //   configuring                     the pop-up is open for this item
 //   onDuplicate(instanceId)         places a copy of the item
-export default function SelectedProductCard({ item, product, hidden = false, onRotate, onConfigure, configuring = false, onDuplicate }) {
+export default function SelectedProductCard({
+  item,
+  product,
+  hidden = false,
+  onRotate,
+  onConfigure,
+  configuring = false,
+  onDuplicate,
+  onDelete,
+  onClose,
+}) {
   const open = Boolean(item && product) && !hidden
   const [shown, setShown] = useState(open ? { item, product } : null)
   const [visible, setVisible] = useState(false)
@@ -68,28 +78,58 @@ export default function SelectedProductCard({ item, product, hidden = false, onR
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0 text-[10px] font-semibold tracking-wide text-amber-700 dark:text-amber-300 truncate">{pr.sku}</div>
-            {finishes.length > 0 && (
+            <div className="flex min-w-0 items-center gap-1.5">
+              <div className="min-w-0 text-[10px] font-semibold tracking-wide text-amber-700 dark:text-amber-300 truncate">{pr.sku}</div>
+              {finishes.length > 0 && (
+                <div className={`flex shrink-0 items-center gap-1 ${interactive}`}>
+                  {finishes.map(({ key, title, swatch }) => {
+                    const display = getSwatchDisplay(swatch)
+                    const label = `${title}: ${swatch.code ? `${swatch.code} · ` : ''}${swatch.name}`
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        tabIndex={tab}
+                        data-swatch-anchor
+                        onClick={configure}
+                        title={label}
+                        aria-label={label}
+                        className="h-3.5 w-3.5 overflow-hidden rounded border border-slate-300 dark:border-slate-600 transition hover:scale-110 hover:border-amber-400 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                        style={{ backgroundColor: display.color }}
+                      >
+                        {display.imageUrl && <img src={display.imageUrl} alt="" className="h-full w-full object-cover" />}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+            {(onDelete || onClose) && (
               <div className={`flex shrink-0 items-center gap-1 ${interactive}`}>
-                {finishes.map(({ key, title, swatch }) => {
-                  const display = getSwatchDisplay(swatch)
-                  const label = `${title}: ${swatch.code ? `${swatch.code} · ` : ''}${swatch.name}`
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      tabIndex={tab}
-                      data-swatch-anchor
-                      onClick={configure}
-                      title={label}
-                      aria-label={label}
-                      className="h-3.5 w-3.5 overflow-hidden rounded border border-slate-300 dark:border-slate-600 transition hover:scale-110 hover:border-amber-400 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-                      style={{ backgroundColor: display.color }}
-                    >
-                      {display.imageUrl && <img src={display.imageUrl} alt="" className="h-full w-full object-cover" />}
-                    </button>
-                  )
-                })}
+                {onDelete && (
+                  <button
+                    type="button"
+                    tabIndex={tab}
+                    onClick={() => onDelete(it.instanceId)}
+                    title="Delete product (Del)"
+                    aria-label="Delete product"
+                    className="inline-flex h-5 w-5 items-center justify-center rounded-md border border-rose-200 dark:border-rose-500/35 bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 text-rose-600 dark:text-rose-300 transition cursor-pointer"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                )}
+                {onClose && (
+                  <button
+                    type="button"
+                    tabIndex={tab}
+                    onClick={onClose}
+                    title="Deselect (Esc)"
+                    aria-label="Deselect product"
+                    className="inline-flex h-5 w-5 items-center justify-center rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                )}
               </div>
             )}
           </div>

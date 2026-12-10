@@ -199,8 +199,9 @@ export default function App() {
   const [loadingDemoPlanner, setLoadingDemoPlanner] = useState(false)
   const [demoPlannerError, setDemoPlannerError] = useState(null)
 
-  // Modal states & right-sidebar product library trigger
+  // Modal states & right-sidebar triggers
   const [openLibrarySignal, setOpenLibrarySignal] = useState(0)
+  const [surfaceSignal, setSurfaceSignal] = useState({ tab: null, seq: 0 })
   const [isNewProjectOpen, setIsNewProjectOpen] = useState(false)
   const [editingProject, setEditingProject] = useState(null)
   const [editingSpace, setEditingSpace] = useState(null)
@@ -1173,6 +1174,7 @@ export default function App() {
           onMoveItem={handleMoveItem}
           onRotateItem={handleUpdateItemTransform}
           onDuplicateItem={handleDuplicateItem}
+          onDeleteItem={handleDeleteItem}
           onAddSubFloor={handleAddSubFloor}
           onUpdateSubFloor={handleUpdateSubFloor}
           onDeleteSubFloor={handleDeleteSubFloor}
@@ -1180,6 +1182,7 @@ export default function App() {
           onUpdateWall={handleUpdateWall}
           onDeleteWall={handleDeleteWall}
           onOpenAddProduct={() => setOpenLibrarySignal((n) => n + 1)}
+          onOpenSurfaceTab={(tab) => setSurfaceSignal((s) => ({ tab, seq: s.seq + 1 }))}
           onDropProduct={handleDropProduct}
           onChangeItemSwatch={handleChangeItemSwatch}
           onResetItemSwatches={handleResetItemSwatches}
@@ -1205,6 +1208,7 @@ export default function App() {
           onDeleteWall={handleDeleteWall}
           onOpenEditSpace={setEditingSpace}
           openLibrarySignal={openLibrarySignal}
+          surfaceSignal={surfaceSignal}
           onAddProduct={handleAddProductToSpace}
         />
       </div>

@@ -634,6 +634,7 @@ export default function SpaceCanvas3D({
   onMoveItem,
   onRotateItem,
   onDuplicateItem,
+  onDeleteItem,
   onAddSubFloor,
   onUpdateSubFloor,
   onDeleteSubFloor,
@@ -641,6 +642,7 @@ export default function SpaceCanvas3D({
   onUpdateWall,
   onDeleteWall,
   onOpenAddProduct,
+  onOpenSurfaceTab,
   onDropProduct,
   onChangeItemSwatch,
   onResetItemSwatches,
@@ -802,6 +804,7 @@ export default function SpaceCanvas3D({
     setHoverPoint(null)
     setDraggingNode(null)
     onSelectItem(null)
+    onOpenSurfaceTab?.(mode === 'wall' ? 'wall' : 'floor')
     if (onSelectElement) onSelectElement(null)
   }
 
@@ -810,6 +813,7 @@ export default function SpaceCanvas3D({
     updateDraftPoints([])
     setHoverPoint(null)
     setDraggingNode(null)
+    setViewMode('3d')
   }
 
   toolKeysRef.current = (e) => {
@@ -1315,7 +1319,7 @@ export default function SpaceCanvas3D({
           className="flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold px-3.5 py-2 text-xs transition shadow-md shadow-amber-500/25 cursor-pointer"
         >
           <Plus className="h-4 w-4 stroke-[2.5]" />
-          Add product
+          Add Product
         </button>
       </div>
 
@@ -1340,7 +1344,7 @@ export default function SpaceCanvas3D({
               className="flex items-center gap-1.5 rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-700/60 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-amber-400 dark:hover:border-amber-500/50 hover:text-amber-700 dark:hover:text-amber-300 transition shadow-md dark:shadow-xl cursor-pointer"
               title="Draw partition or curtain walls on this space"
             >
-              <BrickWall className="h-3.5 w-3.5" />
+              <PenTool className="h-3.5 w-3.5" />
               Wall
             </button>
           </>
@@ -1432,6 +1436,8 @@ export default function SpaceCanvas3D({
             } : undefined}
             configuring={Boolean(sel && swatchMenu?.instanceId === sel.instanceId)}
             onDuplicate={onDuplicateItem}
+            onDelete={onDeleteItem ? (id) => { setSwatchMenu(null); onDeleteItem(id) } : undefined}
+            onClose={() => { setSwatchMenu(null); onSelectItem(null) }}
           />
       })()}
 

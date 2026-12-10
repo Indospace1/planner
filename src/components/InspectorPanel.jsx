@@ -40,6 +40,7 @@ export default function InspectorPanel({
   onDeleteWall,
   onOpenEditSpace,
   openLibrarySignal,
+  surfaceSignal,
   onAddProduct,
 }) {
   const groupedProducts = useMemo(() => {
@@ -101,6 +102,13 @@ export default function InspectorPanel({
       setFloorWallOpen(false)
     }
   }, [openLibrarySignal])
+
+  useEffect(() => {
+    if (surfaceSignal?.seq > 0 && surfaceSignal?.tab) {
+      setSurfaceTab(surfaceSignal.tab)
+      setFloorWallOpen(true)
+    }
+  }, [surfaceSignal])
 
   useEffect(() => {
     if (selectedElement?.type === 'subfloor') {
@@ -454,7 +462,7 @@ export default function InspectorPanel({
                 <Box className="h-3 w-3" />
               </span>
               <span className="truncate text-[10px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 transition-colors duration-200 group-hover:text-emerald-900 dark:group-hover:text-emerald-200">
-                Products in this space
+                Products
               </span>
             </span>
             <span className="flex shrink-0 items-center gap-1.5">
@@ -483,8 +491,8 @@ export default function InspectorPanel({
                   aria-label="Products"
                 >
                   {[
-                    ['placed', `In this space (${activeSpace.items?.length || 0})`],
-                    ['library', 'Add products'],
+                    ['placed', `In this Space (${activeSpace.items?.length || 0})`],
+                    ['library', 'Products'],
                   ].map(([id, label]) => (
                     <button
                       key={id}
@@ -497,7 +505,7 @@ export default function InspectorPanel({
                       }}
                       className={`flex items-center justify-center gap-1 rounded-md px-2 py-1 text-[10.5px] font-semibold transition cursor-pointer ${
                         productView === id
-                          ? 'bg-white dark:bg-slate-700 text-amber-700 dark:text-amber-300 shadow-sm'
+                          ? 'bg-white dark:bg-slate-700 text-emerald-700 dark:text-emerald-300 shadow-sm'
                           : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
@@ -518,7 +526,7 @@ export default function InspectorPanel({
                       <button
                         type="button"
                         onClick={() => setProductTab('library')}
-                        className="font-semibold text-amber-600 dark:text-amber-300 hover:underline cursor-pointer"
+                        className="font-semibold text-emerald-600 dark:text-emerald-300 hover:underline cursor-pointer"
                       >
                         Add products
                       </button>{' '}
@@ -545,8 +553,8 @@ export default function InspectorPanel({
                             onClick={() => onSelectItem(group.firstInstanceId)}
                             className={`w-full rounded-xl border p-2.5 text-left transition cursor-pointer ${
                               isSelectedGroup
-                                ? 'border-amber-400 dark:border-amber-500/50 bg-amber-50 dark:bg-amber-500/10'
-                                : 'border-slate-200 dark:border-slate-800/90 bg-slate-50/70 dark:bg-slate-900/50 hover:border-slate-300 dark:hover:border-slate-700'
+                                ? 'border-emerald-400 dark:border-emerald-500/50 bg-emerald-50 dark:bg-emerald-500/10'
+                                : 'border-slate-200 dark:border-slate-800/90 bg-slate-50/70 dark:bg-slate-900/50 hover:border-emerald-300/80 dark:hover:border-emerald-500/40'
                             }`}
                           >
                             <div className="flex items-start justify-between gap-2">
@@ -568,14 +576,14 @@ export default function InspectorPanel({
                                     {group.product.name}
                                   </div>
                                   <div className="mt-0.5 text-[10px] leading-relaxed text-slate-500 dark:text-slate-400 break-words">
-                                    <span className="font-mono font-semibold text-amber-700 dark:text-amber-300">
+                                    <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-300">
                                       {group.product.sku}
                                     </span>{' '}
                                     · <span>{group.finishLabel}</span>
                                   </div>
                                 </div>
                               </div>
-                              <span className="rounded-md bg-slate-200/80 dark:bg-slate-800 px-1.5 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300 shrink-0">
+                              <span className="rounded-md bg-emerald-500/10 dark:bg-emerald-500/15 border border-emerald-300/50 dark:border-emerald-500/30 px-1.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 shrink-0">
                                 {group.count}×
                               </span>
                             </div>
@@ -585,7 +593,7 @@ export default function InspectorPanel({
                               </span>
                               <div className="flex items-center gap-2">
                                 {activeSpace.multiplier > 1 && (
-                                  <span className="font-semibold text-amber-700 dark:text-amber-300">
+                                  <span className="font-semibold text-emerald-700/80 dark:text-emerald-300/80">
                                     = {totalQty.toLocaleString()} pcs
                                   </span>
                                 )}
