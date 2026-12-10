@@ -27,12 +27,18 @@ function getSceneMetrics(scene, fallbackDimensions) {
     Number.isFinite(size.z) &&
     (size.x > 0.01 || size.z > 0.01)
 
+  const center = new THREE.Vector3()
+  box.getCenter(center)
   const metrics = valid
     ? {
+        xOffset: -center.x,
         yOffset: Math.abs(box.min.y) > 0.005 ? -box.min.y : 0,
+        zOffset: -center.z,
         ringRadius: Math.max(size.x, size.z, 0.5) * 0.58,
       }
     : {
+        xOffset: 0,
+        zOffset: 0,
         yOffset: 0,
         ringRadius:
           Math.max(
@@ -209,7 +215,7 @@ function LoadedGlbModel({ url, item, product, isSelected, onRotateStart }) {
 
   return (
     <>
-      <primitive object={clonedScene} position={[0, metrics.yOffset, 0]} />
+      <primitive object={clonedScene} position={[metrics.xOffset, metrics.yOffset, metrics.zOffset]} />
       {isSelected && (
         <RotateRing radius={metrics.ringRadius} onRotateStart={onRotateStart && ((ev) => onRotateStart(item.instanceId, ev))} />
       )}

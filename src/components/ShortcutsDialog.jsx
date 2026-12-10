@@ -18,7 +18,7 @@ const GROUPS = [
       [['Ctrl', 'D'], 'Duplicate'],
       [['R'], 'Rotate 90°'],
       [['<', '>'], 'Rotate 45° left / right'],
-      [['←', '↑', '→', '↓'], 'Nudge 5 cm (Shift: 50 cm)'],
+      [['←', '↑', '→', '↓'], 'Nudge product, sub-floor or wall 5 cm (Shift: 50 cm)'],
       [['Del'], 'Delete (also sub-floors and walls)'],
       [['Right-click'], 'Change finish'],
       [['Esc'], 'Deselect'],

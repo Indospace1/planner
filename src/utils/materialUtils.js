@@ -223,6 +223,8 @@ export function applyThreeMaterialProperties(material, properties) {
  * Applies a color swatch (ApplyColor) directly onto a Three.js Material,
  * matching model-viewer's pbrMetallicRoughness.setBaseColorFactor + material_properties.
  */
+const WOOD_FINISH = /teak|oak|wood|walnut|acacia|mahogany|bamboo/i
+
 export function ApplyColor(material, swatch, materialProperties) {
   if (!material || !swatch) return
 
@@ -233,8 +235,11 @@ export function ApplyColor(material, swatch, materialProperties) {
   const rgba = hexToRGBA(colorStr)
 
   if (material.color) {
-    // Three.js Color.setRGB with SRGBColorSpace converts sRGB swatch hex to linear working space
-    material.color.setRGB(rgba.r, rgba.g, rgba.b, THREE.SRGBColorSpace)
+    // Wood finishes are a tint over the model's baked grain (Weathered Grey Teak T2 = #90B2FC on natural teak).
+    // The configurator multiplies the grain by the tint at face value; converting it from sRGB first makes it
+    // far bluer. Other colors are sRGB hex and are converted to the linear working space.
+    const tint = Boolean(material.map) && WOOD_FINISH.test(swatch.name || '')
+    material.color.setRGB(rgba.r, rgba.g, rgba.b, tint ? THREE.LinearSRGBColorSpace : THREE.SRGBColorSpace)
   }
   if (rgba.a < 1) {
     material.opacity = rgba.a
