@@ -340,8 +340,11 @@ export default function GlbFurnitureMesh({
       rotation={[0, item.rotation || 0, 0]}
       onClick={(e) => {
         if (isDrawMode) return
+        // A drag that started on an unselected product turned the camera; don't select it on release.
+        if (e.delta > 4) return
         e.stopPropagation()
         onSelect(item.instanceId)
+        document.body.style.cursor = 'grab' // selected now, so the next press drags it
       }}
       onContextMenu={(e) => {
         // Right-click opens the finish pop-up; a right-drag pans the camera instead.
@@ -352,14 +355,16 @@ export default function GlbFurnitureMesh({
       }}
       onPointerDown={(e) => {
         if (isDrawMode || e.button !== 0) return
-        // Press and drag moves the product straight away, selected or not (like 2d_floorplan).
+        // Click first, then drag: only a selected product moves. On an unselected one the press goes on to
+        // the camera (a drag orbits), and the click that follows selects it.
+        if (!isSelected) return
         e.stopPropagation()
         onDragStart(item.instanceId, e.nativeEvent)
       }}
       onPointerOver={(e) => {
         if (isDrawMode) return
         e.stopPropagation()
-        document.body.style.cursor = 'grab'
+        document.body.style.cursor = isSelected ? 'grab' : 'pointer'
         onHover?.(item.instanceId)
       }}
       onPointerOut={() => {
