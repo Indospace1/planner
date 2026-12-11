@@ -38,9 +38,16 @@ function transformOption(option) {
   }
 }
 
+// Client price: `public_archi` in the same `price_to_currency` entry. Null when missing.
+export function publicPriceOf(priceDetail) {
+  const raw = priceDetail?.public_archi
+  const n = raw !== null && raw !== undefined && raw !== '' ? Number(raw) : NaN
+  return Number.isFinite(n) ? n : null
+}
+
 /**
  * Extracts authenticated designer/architect pricing from `price_to_currency`.
- * Uses `designer_archi_no_moq_vat_before` as the unit price.
+ * Uses `designer_archi_no_moq_vat_before` as the unit price, and `public_archi` as the client price.
  */
 export function extractPriceInfo(priceToCurrency) {
   if (!priceToCurrency) return null
@@ -60,6 +67,7 @@ export function extractPriceInfo(priceToCurrency) {
 
   return {
     unitPrice: numericPrice,
+    publicUnitPrice: publicPriceOf(entry),
     currencyCode: entry.cur_code || '',
     currencySymbol: entry.cur_symbol || '',
     priceDetail: entry,
@@ -182,6 +190,7 @@ export async function fetchProductsByCategory(
       plannerData: item.planner_data || null,
       configuratorData: item.configurator_data || null,
       unitPrice: priceInfo ? priceInfo.unitPrice : null,
+      publicUnitPrice: priceInfo ? priceInfo.publicUnitPrice : null,
       currencyCode: priceInfo?.currencyCode || '',
       currencySymbol: priceInfo?.currencySymbol || '',
       priceDetail: priceInfo?.priceDetail || null,
@@ -285,6 +294,9 @@ export async function fetchProductBySku(sku, fallbackMeta = null) {
           fallbackMeta?.defaultColor ||
           '#C8B8A2',
         unitPrice: resolvedUnitPrice,
+        publicUnitPrice: priceInfo
+          ? priceInfo.publicUnitPrice
+          : publicPriceOf(fallbackMeta?.priceDetail) ?? fallbackMeta?.publicUnitPrice ?? null,
         currencyCode: priceInfo?.currencyCode || fallbackMeta?.currencyCode || '',
         currencySymbol:
           priceInfo?.currencySymbol || fallbackMeta?.currencySymbol || '',

@@ -3,6 +3,7 @@ import {
   getResolvedSwatchesForItem,
   getSwatchDisplay,
 } from './materialUtils.js'
+import { publicPriceOf } from '../services/productApi.js'
 
 let nextIdCounter = 1
 
@@ -124,6 +125,9 @@ export function computeProjectFulfillment(project, productsOrMap) {
       spaceUnits += totalQty
       spaceSubtotal += itemSubtotal
 
+      // Client price (public_archi) for the client BOQ; null when the API has none.
+      const publicUnitPrice = product.publicUnitPrice ?? publicPriceOf(product.priceDetail)
+
       spaceItems.push({
         key: `${leaf.id}::${key}`,
         productId: info.productId,
@@ -141,6 +145,7 @@ export function computeProjectFulfillment(project, productsOrMap) {
         totalQuantity: totalQty,
         unitPrice,
         subtotal: itemSubtotal,
+        publicUnitPrice,
       })
 
       if (!grouped.has(key)) {

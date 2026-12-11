@@ -6,11 +6,13 @@ import {
   Download,
   Layers,
   LayoutGrid,
+  Loader2,
   Package,
   Send,
   X,
 } from 'lucide-react'
 import { formatCurrency } from '../services/authService'
+import { downloadBoqPdf } from '../utils/boqPdf'
 
 export default function FulfillmentModal({
   isOpen,
@@ -22,10 +24,13 @@ export default function FulfillmentModal({
   const [mergedSent, setMergedSent] = useState(false)
   const [sentSpaceIds, setSentSpaceIds] = useState({})
   const [groupMode, setGroupMode] = useState('space') // 'space' | 'sku'
+  const [pdfBusy, setPdfBusy] = useState('') // '' | 'user' | 'client'
+  const [pdfError, setPdfError] = useState('')
 
   useEffect(() => {
     setMergedSent(false)
     setSentSpaceIds({})
+    setPdfError('')
   }, [project?.id])
 
   // Esc closes the dialog, like the other dialogs.
@@ -57,37 +62,19 @@ export default function FulfillmentModal({
 
   const currency = user?.currency || null
 
-  const handleExportJson = () => {
-    const payload = {
-      exportedAt: new Date().toISOString(),
-      consultant: user?.fullname || user?.name || '',
-      company: user?.company || '',
-      email: user?.email || '',
-      currency: currency?.cur_code || 'USD',
-      project: {
-        id: project.id,
-        name: project.name,
-        client: project.client,
-        location: project.location,
-      },
-      summary: {
-        totalSpaces: fulfillment.spaceCount,
-        totalFulfillmentUnits: fulfillment.totalUnits,
-        estimatedTotal: fulfillment.totalValue,
-        currencyCode: currency?.cur_code || 'USD',
-      },
-      spaceAllocations: spaceGroups,
-      wishlistItems: fulfillment.rows,
+  // PDF laid out by space, like the triconville.com order page (src/utils/boqPdf.js).
+  // 'user': designer/architect price. 'client': public_archi price, for sending to the client.
+  const handleDownloadPdf = async (audience) => {
+    setPdfBusy(audience)
+    setPdfError('')
+    try {
+      await downloadBoqPdf({ project, user, fulfillment, currency, audience })
+    } catch (err) {
+      console.error('BOQ PDF failed', err)
+      setPdfError("The PDF couldn't be made. Try again.")
+    } finally {
+      setPdfBusy('')
     }
-    const blob = new Blob([JSON.stringify(payload, null, 2)], {
-      type: 'application/json',
-    })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${project.id}-fulfillment-boq.json`
-    a.click()
-    URL.revokeObjectURL(url)
   }
 
   return (
@@ -411,13 +398,27 @@ export default function FulfillmentModal({
           </div>
 
           <div className="flex items-center gap-2.5">
-            <button
-              onClick={handleExportJson}
-              className="flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Export BOQ (.json)
-            </button>
+            {pdfError && (
+              <span role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">
+                {pdfError}
+              </span>
+            )}
+            {[
+              { audience: 'user', label: 'BOQ (.pdf)', title: 'Your designer price' },
+              { audience: 'client', label: 'Client BOQ (.pdf)', title: 'Client price, to send to your client' },
+            ].map(({ audience, label, title }) => (
+              <button
+                key={audience}
+                type="button"
+                title={title}
+                onClick={() => handleDownloadPdf(audience)}
+                disabled={Boolean(pdfBusy) || fulfillment.rows.length === 0}
+                className="flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer"
+              >
+                {pdfBusy === audience ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                {pdfBusy === audience ? 'Preparing PDF…' : label}
+              </button>
+            ))}
 
             {mergedSent ? (
               <div className="flex items-center gap-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/20 border border-emerald-300 dark:border-emerald-500/40 px-4 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
