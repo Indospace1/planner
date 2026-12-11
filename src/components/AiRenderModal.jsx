@@ -25,6 +25,8 @@ export default function AiRenderModal({ isOpen, onClose, capture, scene }) {
   const [model, setModel] = useState('')
   const [styles, setStyles] = useState([])
   const [lights, setLights] = useState([])
+  const [settings, setSettings] = useState([])
+  const [setting, setSetting] = useState('')
   const [style, setStyle] = useState('')
   const [lighting, setLighting] = useState('')
   const [prompt, setPrompt] = useState('')
@@ -59,6 +61,10 @@ export default function AiRenderModal({ isOpen, onClose, capture, scene }) {
         setStyles(d.styles)
         setStyle((v) => v || d.styles[0].id)
       }
+      if (d.settings?.length) {
+        setSettings(d.settings)
+        setSetting((v) => v || d.settings[0].id)
+      }
       if (d.lighting?.length) {
         setLights(d.lighting)
         setLighting((v) => v || d.lighting[0].id)
@@ -81,7 +87,7 @@ export default function AiRenderModal({ isOpen, onClose, capture, scene }) {
     try {
       const shot = source || recapture()
       if (!shot) throw new Error('Could not capture the 3D view.')
-      const { summary, materials } = scene()
+      const { summary, materials, hasWalls = true, size = '' } = scene()
       const res = await fetch('/api/render', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
@@ -91,6 +97,9 @@ export default function AiRenderModal({ isOpen, onClose, capture, scene }) {
           model,
           style,
           lighting,
+          setting,
+          hasWalls,
+          size,
           prompt: prompt.trim(),
           summary,
           materials,
@@ -103,7 +112,7 @@ export default function AiRenderModal({ isOpen, onClose, capture, scene }) {
       }
       setResult({ url: `data:${data.mimeType || 'image/png'};base64,${data.image}`, model: data.model })
       setView('result')
-      track('ai_render', { model: data.model, style, lighting })
+      track('ai_render', { model: data.model, style, lighting, setting })
     } catch (err) {
       setError(err.message || "The render didn't finish. Try again in a moment.")
     } finally {
@@ -160,6 +169,14 @@ export default function AiRenderModal({ isOpen, onClose, capture, scene }) {
                 )}
               </select>
             </label>
+            {settings.length > 0 && (
+              <label className="block">
+                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Setting</span>
+                <select value={setting} onChange={(e) => setSetting(e.target.value)} className={fieldClass}>
+                  {settings.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+                </select>
+              </label>
+            )}
             <label className="block">
               <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Style</span>
               <select value={style} onChange={(e) => setStyle(e.target.value)} className={fieldClass} disabled={!styles.length}>
@@ -186,7 +203,7 @@ export default function AiRenderModal({ isOpen, onClose, capture, scene }) {
                 rows={3}
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
-                placeholder="e.g. tropical palms behind the deck, warm teak texture, crisp pool reflections"
+                placeholder="e.g. VIP hotel lounge, a family relaxing on the sofas, tropical palms behind the deck"
                 className={fieldClass}
               />
             </label>

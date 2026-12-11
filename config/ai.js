@@ -41,11 +41,19 @@ export const AI_DEFAULTS = {
       { id: 'minimalist', label: 'Minimalist Editorial', prompt: 'Clean minimalist architectural digest editorial photography, calm neutral palette, refined matte textures, balanced soft shadows.' },
       { id: 'hospitality', label: 'Warm Hospitality Lounge', prompt: 'High-end boutique hotel & outdoor lounge photography, inviting styled cushions, subtle warm accent lighting, refined outdoor landscaping.' },
     ],
+    // Where the space is. 'auto' lets the model judge from the picture and the user's direction.
+    settings: [
+      { id: 'auto', label: 'Auto (from the picture)', prompt: '' },
+      { id: 'indoor', label: 'Indoor room', prompt: 'INDOOR interior room: the space is enclosed. Where the 3D model has no walls, complete the room with believable interior walls, ceiling, windows and doors that suit the brief, placed at the edge of the floor area. No open sky, no horizon, no rooftop or landscape views except as a view through windows.' },
+      { id: 'outdoor', label: 'Outdoor (garden, terrace, pool)', prompt: 'OUTDOOR space at ground level: open sky above, surrounding landscaping, planting and paving continuing past the floor edges. Do not add walls, roofs or railings that are not in the 3D model.' },
+      { id: 'semi', label: 'Semi-outdoor (covered terrace, veranda)', prompt: 'SEMI-OUTDOOR covered terrace or veranda: a roof or pergola overhead and open sides looking onto landscaping. Keep every wall in the 3D model; leave the other sides open.' },
+      { id: 'rooftop', label: 'Rooftop / balcony', prompt: 'ROOFTOP or balcony terrace: open sky, a low parapet or glass balustrade at the floor edges, and a distant skyline or view below the horizon line.' },
+    ],
     lighting: [
-      { id: 'daylight', label: 'Bright Daylight', prompt: 'Bright natural midday sunlight with crisp soft-edged architectural shadows and clear blue sky.' },
+      { id: 'daylight', label: 'Bright Daylight', prompt: 'Bright natural midday sunlight with crisp soft-edged architectural shadows; outdoors a clear blue sky, indoors daylight streaming in through the windows.' },
       { id: 'golden', label: 'Golden Hour Sunset', prompt: 'Golden hour late-afternoon sunlight, warm low-angle sun casting long soft shadows and rich warm reflections.' },
       { id: 'overcast', label: 'Soft Overcast', prompt: 'Soft diffused overcast daylight, even shadowless illumination ideal for evaluating true material and fabric colors.' },
-      { id: 'evening', label: 'Evening Warm Lights', prompt: 'Twilight blue-hour sky with warm glowing interior lights, subtle underwater pool lighting, and cozy outdoor architectural uplights.' },
+      { id: 'evening', label: 'Evening Warm Lights', prompt: 'Twilight blue hour with warm glowing lamps and lights; outdoors cozy architectural uplights and, where there is a pool, subtle underwater lighting; indoors warm ambient and accent lighting.' },
     ],
   },
 

@@ -2166,5 +2166,7 @@ function describeSceneForRender({ project, parentSpace, activeSpace, productsMap
     wallMats.length ? `Walls: ${wallMats.join(', ')}` : '',
   ].filter(Boolean).join(String.fromCharCode(10))
   const fileName = [project?.name, activeSpace?.name].filter(Boolean).join('-').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
-  return { summary, materials, fileName }
+  const hasWalls = (walls || []).length > 0
+  const size = activeSpace ? `${activeSpace.width} x ${activeSpace.depth} m` : ''
+  return { summary, materials, fileName, hasWalls, size }
 }

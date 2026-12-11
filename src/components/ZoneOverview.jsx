@@ -236,5 +236,6 @@ function describeZoneForRender({ projectName, zone, shell, productsMap }) {
       : '',
   ].filter(Boolean).join(String.fromCharCode(10))
   const fileName = [projectName, zone?.name].filter(Boolean).join('-').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
-  return { summary, materials, fileName }
+  const hasWalls = Boolean(shell?.walls?.length) || subs.some((s) => s.walls?.length)
+  return { summary, materials, fileName, hasWalls }
 }
