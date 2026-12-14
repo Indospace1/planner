@@ -202,6 +202,7 @@ export default function App() {
   // Modal states & right-sidebar triggers
   const [openLibrarySignal, setOpenLibrarySignal] = useState(0)
   const [surfaceSignal, setSurfaceSignal] = useState({ tab: null, seq: 0 })
+  const [drawSignal, setDrawSignal] = useState({ mode: null, seq: 0 })
   const [isNewProjectOpen, setIsNewProjectOpen] = useState(false)
   const [editingProject, setEditingProject] = useState(null)
   const [editingSpace, setEditingSpace] = useState(null)
@@ -1204,6 +1205,7 @@ export default function App() {
           onDeleteWall={handleDeleteWall}
           onOpenAddProduct={() => setOpenLibrarySignal((n) => n + 1)}
           onOpenSurfaceTab={(tab) => setSurfaceSignal((s) => ({ tab, seq: s.seq + 1 }))}
+          drawSignal={drawSignal}
           onDropProduct={handleDropProduct}
           onChangeItemSwatch={handleChangeItemSwatch}
           onResetItemSwatches={handleResetItemSwatches}
@@ -1230,6 +1232,7 @@ export default function App() {
           onOpenEditSpace={setEditingSpace}
           openLibrarySignal={openLibrarySignal}
           surfaceSignal={surfaceSignal}
+          onStartDraw={(mode) => setDrawSignal((s) => ({ mode, seq: s.seq + 1 }))}
           onAddProduct={handleAddProductToSpace}
         />
       </div>

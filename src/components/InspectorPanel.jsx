@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import {
   Box,
+  BrickWall,
   ChevronDown,
   Layers,
   LayoutGrid,
   Pencil,
+  PenTool,
   Plus,
 } from 'lucide-react'
 import { computePolygonArea } from '../utils/spaceUtils'
@@ -42,6 +44,7 @@ export default function InspectorPanel({
   onOpenEditSpace,
   openLibrarySignal,
   surfaceSignal,
+  onStartDraw,
   onAddProduct,
 }) {
   const groupedProducts = useMemo(() => {
@@ -101,6 +104,7 @@ export default function InspectorPanel({
   // Collapsible right-sidebar sections
   const [floorWallOpen, setFloorWallOpen] = useState(true)
   const [productsOpen, setProductsOpen] = useState(true)
+  const [hoveredMat, setHoveredMat] = useState(null) // { name, x, y } | null
 
   useEffect(() => {
     if (openLibrarySignal > 0) {
@@ -114,7 +118,11 @@ export default function InspectorPanel({
     if (surfaceSignal?.seq > 0 && surfaceSignal?.tab) {
       setSurfaceTab(surfaceSignal.tab)
       setFloorWallOpen(true)
+      if (surfaceSignal.tab === 'wall' && !selectedElement && activeSpace?.walls?.length > 0) {
+        onSelectElement?.({ type: 'wall', id: activeSpace.walls[0].id })
+      }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [surfaceSignal])
 
   useEffect(() => {
@@ -281,79 +289,121 @@ export default function InspectorPanel({
                   }`}
                 >
                   <div className="overflow-hidden">
-                    <div className="p-3 space-y-2.5">
-                    {/* 2-Tab Switcher */}
-                    <div className="grid grid-cols-2 gap-1.5">
+                    <div className="p-2.5">
+                    {/* Connected Tab Header: Floor | Wall */}
+                    <div className="grid grid-cols-2 gap-1" role="tablist" aria-label="Surface type">
                       {SURFACE_TABS.map((tab) => {
                         const isTabActive = surfaceTab === tab.id
+                        const TabIcon = tab.id === 'wall' ? BrickWall : Layers
                         return (
                           <button
                             key={tab.id}
                             type="button"
-                            onClick={() => setSurfaceTab(tab.id)}
-                            className={`rounded-lg border py-1.5 text-xs font-semibold transition cursor-pointer ${
+                            role="tab"
+                            aria-selected={isTabActive}
+                            onClick={() => {
+                              setSurfaceTab(tab.id)
+                              if (tab.id === 'wall' && !selectedWall && walls.length > 0) {
+                                onSelectElement?.({ type: 'wall', id: walls[0].id })
+                              }
+                            }}
+                            className={`relative flex items-center justify-center gap-1.5 rounded-t-xl py-1.5 text-[11px] font-bold transition cursor-pointer ${
                               isTabActive
-                                ? 'border-amber-400 dark:border-amber-500/70 bg-amber-50/90 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 shadow-2xs'
-                                : 'border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700 hover:text-slate-950 dark:hover:text-white'
+                                ? 'z-10 -mb-px border-x border-t-2 border-x-amber-300/80 border-t-amber-500 dark:border-x-amber-500/40 dark:border-t-amber-400 bg-amber-50/70 dark:bg-slate-900 text-amber-900 dark:text-amber-200'
+                                : 'border border-transparent bg-slate-100/75 dark:bg-slate-900/45 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-800 dark:hover:text-slate-200'
                             }`}
                           >
-                            {tab.label}
+                            <TabIcon
+                              className={`h-3.5 w-3.5 shrink-0 ${
+                                isTabActive
+                                  ? 'text-amber-600 dark:text-amber-400'
+                                  : 'text-slate-400 dark:text-slate-500'
+                              }`}
+                            />
+                            <span>{tab.label}</span>
                           </button>
                         )
                       })}
                     </div>
 
-                    {/* Quick selector chips for drawn Sub-Floors or Walls in this space */}
-                    {surfaceTab === 'floor' && subFloors.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1">
+                    {/* Connected Child Container for Active Tab */}
+                    <div
+                      role="tabpanel"
+                      className={`rounded-b-xl border border-amber-300/80 dark:border-amber-500/40 bg-amber-50/40 dark:bg-slate-900/80 p-2.5 space-y-2.5 ${
+                        surfaceTab === 'floor' ? 'rounded-tr-xl' : 'rounded-tl-xl'
+                      }`}
+                    >
+                    {/* Draw shortcut + dropdown selector for drawn Sub-Floors or Walls in this space */}
+                    {surfaceTab === 'floor' && (
+                      <div className={subFloors.length > 0 ? 'grid grid-cols-[1fr_3fr] gap-1.5' : ''}>
                         <button
                           type="button"
-                          onClick={() => onSelectElement && onSelectElement(null)}
-                          className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold transition cursor-pointer ${
-                            !selectedSubFloor
-                              ? 'border-amber-400 bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300'
-                              : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                          }`}
+                          onClick={() => onStartDraw?.('subfloor')}
+                          className="flex w-full items-center justify-center gap-1 rounded-lg border border-amber-300/80 dark:border-amber-500/40 bg-white dark:bg-slate-950 hover:bg-amber-50 dark:hover:bg-amber-500/15 hover:border-amber-400 dark:hover:border-amber-400/60 py-1.5 px-1.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300 transition cursor-pointer shadow-2xs"
+                          title="Draw a floor or deck on this space"
                         >
-                          Main floor
+                          <PenTool className="h-3 w-3 shrink-0" />
+                          <span className="truncate">Floor</span>
                         </button>
-                        {subFloors.map((sf) => (
-                          <button
-                            key={sf.id}
-                            type="button"
-                            onClick={() =>
-                              onSelectElement && onSelectElement({ type: 'subfloor', id: sf.id })
-                            }
-                            className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold transition cursor-pointer ${
-                              selectedSubFloor?.id === sf.id
-                                ? 'border-amber-400 bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300'
-                                : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                            }`}
-                          >
-                            {sf.name}
-                          </button>
-                        ))}
+                        {subFloors.length > 0 && (
+                          <div className="relative min-w-0">
+                            <select
+                              aria-label="Select floor to edit"
+                              value={selectedSubFloor?.id || ''}
+                              onChange={(e) => {
+                                const id = e.target.value
+                                onSelectElement?.(id ? { type: 'subfloor', id } : null)
+                              }}
+                              className="w-full appearance-none rounded-lg border border-amber-300/80 dark:border-amber-500/40 bg-white dark:bg-slate-950 py-1.5 pl-2.5 pr-7 text-[11px] font-semibold text-slate-800 dark:text-slate-100 focus:border-amber-500 focus:outline-none cursor-pointer shadow-2xs truncate"
+                            >
+                              <option value="">Main floor ({subFloors.length + 1} floors)</option>
+                              {subFloors.map((sf) => (
+                                <option key={sf.id} value={sf.id}>
+                                  {sf.name}
+                                </option>
+                              ))}
+                            </select>
+                            <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-amber-700 dark:text-amber-300" />
+                          </div>
+                        )}
                       </div>
                     )}
 
-                    {surfaceTab === 'wall' && walls.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1">
-                        {walls.map((w) => (
-                          <button
-                            key={w.id}
-                            type="button"
-                            onClick={() =>
-                              onSelectElement && onSelectElement({ type: 'wall', id: w.id })
-                            }
-                            className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold transition cursor-pointer ${
-                              selectedWall?.id === w.id
-                                ? 'border-amber-400 bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300'
-                                : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                            }`}
-                          >
-                            {w.name}
-                          </button>
-                        ))}
+                    {surfaceTab === 'wall' && (
+                      <div className={walls.length > 0 ? 'grid grid-cols-[1fr_3fr] gap-1.5' : ''}>
+                        <button
+                          type="button"
+                          onClick={() => onStartDraw?.('wall')}
+                          className="flex w-full items-center justify-center gap-1 rounded-lg border border-amber-300/80 dark:border-amber-500/40 bg-white dark:bg-slate-950 hover:bg-amber-50 dark:hover:bg-amber-500/15 hover:border-amber-400 dark:hover:border-amber-400/60 py-1.5 px-1.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300 transition cursor-pointer shadow-2xs"
+                          title="Draw partition or curtain walls on this space"
+                        >
+                          <PenTool className="h-3 w-3 shrink-0" />
+                          <span className="truncate">Wall</span>
+                        </button>
+                        {walls.length > 0 && (
+                          <div className="relative min-w-0">
+                            <select
+                              aria-label="Select wall to edit"
+                              value={selectedWall?.id || ''}
+                              onChange={(e) => {
+                                const id = e.target.value
+                                onSelectElement?.(id ? { type: 'wall', id } : null)
+                              }}
+                              className="w-full appearance-none rounded-lg border border-amber-300/80 dark:border-amber-500/40 bg-white dark:bg-slate-950 py-1.5 pl-2.5 pr-7 text-[11px] font-semibold text-slate-800 dark:text-slate-100 focus:border-amber-500 focus:outline-none cursor-pointer shadow-2xs truncate"
+                            >
+                              {!selectedWall && (
+                                <option value="">Select wall ({walls.length} walls)</option>
+                              )}
+                              {walls.map((w) => (
+                                <option key={w.id} value={w.id}>
+                                  {w.name}
+                                  {walls.length > 1 ? '' : ' (1 wall)'}
+                                </option>
+                              ))}
+                            </select>
+                            <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-amber-700 dark:text-amber-300" />
+                          </div>
+                        )}
                       </div>
                     )}
 
@@ -362,40 +412,56 @@ export default function InspectorPanel({
                       const activeFloorId = activeFloorMat?.id
                       const activeWallId = selectedWall ? selectedWall.material : null
 
-                      const renderPill = (mat, isActive, onSelect, disabled = false) => (
+                      const showTooltip = (e, name) => {
+                        const rect = e.currentTarget.getBoundingClientRect()
+                        setHoveredMat({ name, x: rect.left + rect.width / 2, y: rect.top - 6 })
+                      }
+
+                      const renderSwatch = (mat, isActive, onSelect, disabled = false) => (
                         <button
                           key={mat.id}
                           type="button"
-                          title={disabled ? 'Draw and select a wall first' : mat.name}
+                          aria-label={mat.name}
+                          aria-pressed={isActive}
                           disabled={disabled}
                           onClick={onSelect}
-                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-medium transition ${
+                          onMouseEnter={(e) =>
+                            showTooltip(e, disabled ? 'Select a wall first' : mat.name)
+                          }
+                          onMouseLeave={() => setHoveredMat(null)}
+                          onFocus={(e) =>
+                            showTooltip(e, disabled ? 'Select a wall first' : mat.name)
+                          }
+                          onBlur={() => setHoveredMat(null)}
+                          className={`relative h-7 w-7 shrink-0 rounded-lg border transition-all ${
                             disabled
-                              ? 'border-slate-200/70 dark:border-slate-800/70 bg-slate-50/70 dark:bg-slate-900/40 text-slate-400 dark:text-slate-600 cursor-not-allowed opacity-60'
+                              ? 'border-slate-200/70 dark:border-slate-800/70 cursor-not-allowed opacity-45'
                               : isActive
-                                ? 'border-amber-400 dark:border-amber-500 bg-amber-50 dark:bg-amber-500/15 text-amber-900 dark:text-amber-200 shadow-2xs cursor-pointer'
-                                : 'border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/70 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700 hover:text-slate-950 dark:hover:text-white cursor-pointer'
+                                ? 'border-amber-500 ring-2 ring-amber-400/45 scale-105 shadow-xs cursor-pointer'
+                                : 'border-slate-300/80 dark:border-slate-700 hover:border-amber-400 hover:scale-105 hover:shadow-xs cursor-pointer'
                           }`}
-                        >
-                          <span
-                            className="h-3 w-3 shrink-0 rounded-full border border-slate-400/40 dark:border-white/25"
-                            style={getMaterialSwatchStyle(mat)}
-                          />
-                          <span className="whitespace-nowrap">{mat.shortName}</span>
-                        </button>
+                          style={getMaterialSwatchStyle(mat)}
+                        />
+                      )
+
+                      const renderGroupHeader = (group) => (
+                        <div className="text-[10.5px] font-semibold text-slate-700 dark:text-slate-300">
+                          {group.label}
+                        </div>
                       )
 
                       if (surfaceTab === 'floor') {
                         return (
-                          <div className="space-y-2.5 max-h-48 overflow-y-auto pr-0.5">
+                          <div
+                            onScroll={() => setHoveredMat(null)}
+                            className="space-y-2.5 max-h-48 overflow-y-auto p-0.5"
+                          >
                             {FLOOR_MATERIAL_GROUPS.map((group) => (
                               <div key={group.id} className="space-y-1.5">
-                                <div className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">
-                                  {group.label}
-                                </div>
+                                {renderGroupHeader(group)}
                                 <div className="flex flex-wrap gap-1.5">
                                   {group.materials.map((mat) =>
-                                    renderPill(mat, activeFloorId === mat.id, () =>
+                                    renderSwatch(mat, activeFloorId === mat.id, () =>
                                       selectedSubFloor
                                         ? onUpdateSubFloor(selectedSubFloor.id, {
                                             material: mat.id,
@@ -411,22 +477,23 @@ export default function InspectorPanel({
                       }
 
                       return (
-                        <div className="space-y-2.5 max-h-48 overflow-y-auto pr-0.5">
+                        <div
+                          onScroll={() => setHoveredMat(null)}
+                          className="space-y-2.5 max-h-48 overflow-y-auto p-0.5"
+                        >
                           {!selectedWall && (
                             <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-900/60 px-2.5 py-2 text-[11px] text-slate-500 dark:text-slate-400">
                               {walls.length === 0
-                                ? 'Click Draw wall on the canvas first, then select a wall to apply a finish.'
-                                : 'Select a wall above, or click one in the view, to apply a finish.'}
+                                ? 'Click Wall on the canvas first, then select a wall to apply a finish.'
+                                : 'Select a wall from the dropdown above, or click one in the view.'}
                             </div>
                           )}
                           {WALL_MATERIAL_GROUPS.map((group) => (
                             <div key={group.id} className="space-y-1.5">
-                              <div className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">
-                                {group.label}
-                              </div>
+                              {renderGroupHeader(group)}
                               <div className="flex flex-wrap gap-1.5">
                                 {group.materials.map((mat) =>
-                                  renderPill(
+                                  renderSwatch(
                                     mat,
                                     activeWallId === mat.id,
                                     () => {
@@ -443,6 +510,7 @@ export default function InspectorPanel({
                         </div>
                       )
                     })()}
+                    </div>
                     </div>
                   </div>
                 </div>
@@ -490,43 +558,68 @@ export default function InspectorPanel({
           </button>
 
           {productsOpen && (
-            <div className="flex flex-1 min-h-0 flex-col overflow-hidden">
-              <div className="shrink-0 px-2.5 pt-2 pb-1.5">
-                <div
-                  className="grid grid-cols-2 rounded-lg bg-slate-100 dark:bg-slate-900 p-0.5"
-                  role="tablist"
-                  aria-label="Products"
-                >
-                  {[
-                    ['placed', `In this Space (${activeSpace.items?.length || 0})`],
-                    ['library', 'Products'],
-                  ].map(([id, label]) => (
+            <div className="flex flex-1 min-h-0 flex-col overflow-hidden p-2.5">
+              {/* Connected Tab Header: In this Space | + Products */}
+              <div
+                className="grid shrink-0 grid-cols-2 gap-1"
+                role="tablist"
+                aria-label="Products"
+              >
+                {[
+                  ['placed', `Space Items (${activeSpace.items?.length || 0})`],
+                  ['library', 'Products'],
+                ].map(([id, label]) => {
+                  const isTabActive = productView === id
+                  return (
                     <button
                       key={id}
                       type="button"
                       role="tab"
-                      aria-selected={productView === id}
+                      aria-selected={isTabActive}
                       onClick={() => {
                         setProductTab(id)
                         if (id === 'library') setFloorWallOpen(false)
                       }}
-                      className={`flex items-center justify-center gap-1 rounded-md px-2 py-1 text-[10.5px] font-semibold transition cursor-pointer ${
-                        productView === id
-                          ? 'bg-white dark:bg-slate-700 text-emerald-700 dark:text-emerald-300 shadow-sm'
-                          : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                      className={`relative flex items-center justify-center gap-1 rounded-t-xl px-2 py-1.5 text-[10.5px] font-bold transition cursor-pointer ${
+                        isTabActive
+                          ? 'z-10 -mb-px border-x border-t-2 border-x-emerald-300/80 border-t-emerald-500 dark:border-x-emerald-500/40 dark:border-t-emerald-400 bg-emerald-50/70 dark:bg-slate-900 text-emerald-900 dark:text-emerald-200'
+                          : 'border border-transparent bg-slate-100/75 dark:bg-slate-900/45 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-800 dark:hover:text-slate-200'
                       }`}
                     >
-                      {id === 'library' && <Plus className="h-3 w-3" />}
-                      {label}
+                      {id === 'library' ? (
+                        <Plus
+                          className={`h-3 w-3 shrink-0 ${
+                            isTabActive
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : 'text-slate-400 dark:text-slate-500'
+                          }`}
+                        />
+                      ) : (
+                        <Box
+                          className={`h-3 w-3 shrink-0 ${
+                            isTabActive
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : 'text-slate-400 dark:text-slate-500'
+                          }`}
+                        />
+                      )}
+                      <span className="truncate">{label}</span>
                     </button>
-                  ))}
-                </div>
+                  )
+                })}
               </div>
 
+              {/* Connected Child Container for Active Tab */}
+              <div
+                role="tabpanel"
+                className={`flex flex-1 min-h-0 flex-col overflow-hidden rounded-b-xl border border-emerald-300/80 dark:border-emerald-500/40 bg-emerald-50/35 dark:bg-slate-900/80 pt-2 ${
+                  productView === 'placed' ? 'rounded-tr-xl' : 'rounded-tl-xl'
+                }`}
+              >
               {productView === 'library' ? (
                 <ProductLibrary currency={currency} onAddProduct={onAddProduct} />
               ) : (
-                <div className="flex-1 min-h-0 overflow-y-auto px-3 pb-3">
+                <div className="flex-1 min-h-0 overflow-y-auto px-2.5 pb-2.5">
                   {groupedProducts.length === 0 ? (
                     <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-800 p-4 text-center text-xs text-slate-500">
                       No furniture placed yet. Open{' '}
@@ -637,10 +730,25 @@ export default function InspectorPanel({
                   )}
                 </div>
               )}
+              </div>
             </div>
           )}
         </section>
       </div>
+
+      {hoveredMat && (
+        <div
+          role="tooltip"
+          style={{ left: hoveredMat.x, top: hoveredMat.y }}
+          className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-md bg-slate-900 dark:bg-slate-100 px-2 py-1 text-[10.5px] font-semibold text-white dark:text-slate-900 shadow-lg"
+        >
+          {hoveredMat.name}
+          <span
+            aria-hidden="true"
+            className="absolute left-1/2 top-full -translate-x-1/2 border-4 border-transparent border-t-slate-900 dark:border-t-slate-100"
+          />
+        </div>
+      )}
     </aside>
   )
 }

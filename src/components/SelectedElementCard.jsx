@@ -13,7 +13,7 @@ function getWallLength(wall) {
   return total
 }
 
-// Floating card in the bottom-right corner of the canvas for the selected drawn Wall or Sub-Floor,
+// Floating card in the top-right corner of the canvas (below Add Product) for the selected drawn Wall or Sub-Floor,
 // mirroring SelectedProductCard's position and fade/slide transition.
 export default function SelectedElementCard({
   selectedSubFloor,
@@ -49,10 +49,10 @@ export default function SelectedElementCard({
   return (
     <div
       style={{ transitionDuration: `${FADE_MS}ms` }}
-      className={`absolute bottom-4 right-4 z-10 w-72 rounded-2xl border border-amber-300/90 dark:border-amber-500/45 bg-amber-50/95 dark:bg-slate-900/95 backdrop-blur-md p-3 shadow-lg dark:shadow-2xl space-y-2.5 transition-[opacity,transform] ease-out motion-reduce:transition-none ${
+      className={`absolute top-14 right-2 z-10 w-72 rounded-2xl border border-amber-300/90 dark:border-amber-500/45 bg-amber-50/95 dark:bg-slate-900/95 backdrop-blur-md p-3 shadow-lg dark:shadow-2xl space-y-2.5 transition-[opacity,transform] ease-out motion-reduce:transition-none ${
         visible
           ? 'pointer-events-auto opacity-100 translate-y-0'
-          : 'pointer-events-none opacity-0 translate-y-2'
+          : 'pointer-events-none opacity-0 -translate-y-2'
       }`}
     >
       <div className="flex items-start justify-between gap-2">
@@ -73,8 +73,8 @@ export default function SelectedElementCard({
             </div>
             <div className="mt-0.5 text-[10px] leading-snug text-amber-800/80 dark:text-amber-300/80">
               {isSubFloor
-                ? `${Math.round(computePolygonArea(subFloor.points))} m² · Drag or arrow keys to move · Pick a Floor material on the right`
-                : `${getWallLength(wall).toFixed(1)}m length · Drag or arrow keys to move · Pick a Wall material on the right`}
+                ? `${Math.round(computePolygonArea(subFloor.points))} m² · Drag to move · Pick a Floor material on the right`
+                : `${getWallLength(wall).toFixed(1)}m length · Drag to move · Pick a Wall material on the right`}
             </div>
           </div>
         </div>
@@ -123,7 +123,7 @@ export default function SelectedElementCard({
       )}
 
       {!isSubFloor && wall && (
-        <div className="grid grid-cols-2 gap-2 pt-2 border-t border-amber-200/70 dark:border-amber-500/20">
+        <div className="grid grid-cols-2 gap-2 pt-0 border-t border-amber-200/70 dark:border-amber-500/20">
           <label className="block">
             <span className="text-[10px] font-semibold text-amber-900/80 dark:text-amber-300/90">
               Height (m)

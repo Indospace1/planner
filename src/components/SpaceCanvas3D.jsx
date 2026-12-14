@@ -6,6 +6,7 @@ import {
   Box,
   BrickWall,
   Check,
+  ChevronDown,
   Layers,
   PenTool,
   Plus,
@@ -784,6 +785,7 @@ export default function SpaceCanvas3D({
   onDeleteWall,
   onOpenAddProduct,
   onOpenSurfaceTab,
+  drawSignal,
   onDropProduct,
   onChangeItemSwatch,
   onResetItemSwatches,
@@ -871,11 +873,32 @@ export default function SpaceCanvas3D({
   const [dropHover, setDropHover] = useState(false)
   const [swatchMenu, setSwatchMenu] = useState(null) // { instanceId, x, y } in container pixels
   const rootRef = useRef(null)
+  const rightDownPosRef = useRef(null)
   const finishHintRef = useRef(null) // "Right-click to change material finish", next to the pointer over a product
   const finishHintTimer = useRef(0)
   const rotateLabelRef = useRef(null) // angle readout next to the pointer while rotating from the ring
   const [isRenderOpen, setIsRenderOpen] = useState(false)
+  const [isDrawMenuOpen, setIsDrawMenuOpen] = useState(false)
+  const drawMenuRef = useRef(null)
   const isDrawMode = Boolean(drawMode)
+
+  useEffect(() => {
+    if (!isDrawMenuOpen) return
+    const onPointerDown = (e) => {
+      if (drawMenuRef.current && !drawMenuRef.current.contains(e.target)) {
+        setIsDrawMenuOpen(false)
+      }
+    }
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setIsDrawMenuOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [isDrawMenuOpen])
 
   const updateDraftPoints = (nextOrUpdater) => {
     setDraftPoints((prev) => {
@@ -916,6 +939,7 @@ export default function SpaceCanvas3D({
   // Reset draw mode when switching spaces
   useEffect(() => {
     setSwatchMenu(null)
+    setIsDrawMenuOpen(false)
     setDrawMode(null)
     updateDraftPoints([])
     setHoverPoint(null)
@@ -933,6 +957,28 @@ export default function SpaceCanvas3D({
   const [overlay, setOverlay] = useDrawingOverlay(activeSpace?.underlay ? activeSpace.id : parentSpace?.id)
 
   useEffect(() => () => clearTimeout(finishHintTimer.current), [])
+
+  const startDrawMode = (mode) => {
+    setIsDrawMenuOpen(false)
+    setViewMode('2d')
+    setDrawMode(mode)
+    updateDraftPoints([])
+    setHoverPoint(null)
+    setSnapMark(null)
+    setDraggingNode(null)
+    onSelectItem(null)
+    onOpenSurfaceTab?.(mode === 'wall' ? 'wall' : 'floor')
+    if (onSelectElement) onSelectElement(null)
+  }
+
+  const lastDrawSeqRef = useRef(drawSignal?.seq || 0)
+  const startDrawModeRef = useRef(startDrawMode)
+  startDrawModeRef.current = startDrawMode
+  useEffect(() => {
+    if (!drawSignal?.seq || drawSignal.seq === lastDrawSeqRef.current) return
+    lastDrawSeqRef.current = drawSignal.seq
+    if (drawSignal.mode && activeSpace) startDrawModeRef.current(drawSignal.mode)
+  }, [drawSignal, activeSpace])
 
   if (!activeSpace) {
     return (
@@ -970,18 +1016,6 @@ export default function SpaceCanvas3D({
   const gridSize = Math.max(width, depth) * 1.45
   const cellSize = Math.max(width, depth) > 60 ? 5 : 1
   const sectionSize = Math.max(width, depth) > 60 ? 20 : 5
-
-  const startDrawMode = (mode) => {
-    setViewMode('2d')
-    setDrawMode(mode)
-    updateDraftPoints([])
-    setHoverPoint(null)
-    setSnapMark(null)
-    setDraggingNode(null)
-    onSelectItem(null)
-    onOpenSurfaceTab?.(mode === 'wall' ? 'wall' : 'floor')
-    if (onSelectElement) onSelectElement(null)
-  }
 
   const cancelDrawMode = () => {
     setDrawMode(null)
@@ -1630,10 +1664,21 @@ export default function SpaceCanvas3D({
       className="relative isolate flex-1 bg-slate-100 dark:bg-gradient-to-b dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 overflow-hidden transition-colors"
       ref={rootRef}
       onPointerUp={handlePointerUp}
-      onPointerDownCapture={hideFinishHint}
+      onPointerDownCapture={(e) => {
+        hideFinishHint()
+        rightDownPosRef.current = e.button === 2 ? { x: e.clientX, y: e.clientY } : null
+      }}
       onContextMenuCapture={hideFinishHint}
-      // The browser menu never opens over the plan; right-click on a product opens the finish pop-up.
-      onContextMenu={(e) => e.preventDefault()}
+      // The browser menu never opens over the plan; right-click cancels drawing, or opens the finish pop-up on a product.
+      onContextMenu={(e) => {
+        e.preventDefault()
+        if (!isDrawMode) return
+        const down = rightDownPosRef.current
+        rightDownPosRef.current = null
+        if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) <= 5) {
+          cancelDrawMode()
+        }
+      }}
       // Products dragged from the inspector's library land where they are dropped on the floor.
       onDragOver={(e) => {
         if (!onDropProduct || isDrawMode || !e.dataTransfer.types.includes(PRODUCT_DRAG_TYPE)) return
@@ -1671,35 +1716,39 @@ export default function SpaceCanvas3D({
         </div>
       )}
       {/* Top-Left Space Breadcrumb & Area HUD */}
-      <div className="pointer-events-none absolute top-4 left-4 z-10 flex flex-col gap-1.5">
-        <div className="pointer-events-auto inline-flex items-center gap-2 rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-700/60 px-3.5 py-2 shadow-md dark:shadow-xl">
-          <span className="h-2 w-2 rounded-full bg-amber-500 dark:bg-amber-400" />
-          <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-            <span>{project?.name}</span>
-            <span>/</span>
-            {parentSpace && (
-              <>
-                <span>{parentSpace.name}</span>
-                <span>/</span>
-              </>
-            )}
-            <span className="font-semibold text-slate-900 dark:text-slate-100">
-              {activeSpace.name}
-            </span>
+      <div className="pointer-events-none absolute top-2 left-2 z-10 flex flex-col gap-1.5">
+        <div className="pointer-events-auto inline-flex flex-col gap-1.5 rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-700/60 px-3.5 py-2 shadow-md dark:shadow-xl">
+          <div className="flex items-center gap-2">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500 dark:bg-amber-400" />
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+              <span>{project?.name}</span>
+              <span>/</span>
+              {parentSpace && (
+                <>
+                  <span>{parentSpace.name}</span>
+                  <span>/</span>
+                </>
+              )}
+              <span className="font-semibold text-slate-900 dark:text-slate-100">
+                {activeSpace.name}
+              </span>
+            </div>
           </div>
-          <span className="ml-1 rounded-md bg-amber-50 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-slate-700">
-            {width}m × {depth}m · {areaSqm.toLocaleString()} m²
-          </span>
-          {multiplier > 1 && (
-            <span className="rounded-md bg-amber-100 dark:bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/30">
-              × {multiplier} Units
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="rounded-md bg-amber-50 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-slate-700">
+              {width}m × {depth}m · {areaSqm.toLocaleString()} m²
             </span>
-          )}
-          {floorPolygon && (
-            <span className="rounded-md bg-emerald-50 dark:bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
-              Custom floor
-            </span>
-          )}
+            {multiplier > 1 && (
+              <span className="rounded-md bg-amber-100 dark:bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/30">
+                × {multiplier} Units
+              </span>
+            )}
+            {floorPolygon && (
+              <span className="rounded-md bg-emerald-50 dark:bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
+                Custom floor
+              </span>
+            )}
+          </div>
         </div>
         {drawing && (
           <DrawingOverlayControl
@@ -1739,7 +1788,7 @@ export default function SpaceCanvas3D({
       )}
 
       {/* Top-Right Canvas Controls */}
-      <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
+      <div className="absolute top-2 right-2 z-20 flex items-center gap-2">
         {/* 3D / 2D Plan Switcher */}
         <div className="flex items-center rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-700/60 p-1 shadow-md dark:shadow-xl">
           <button
@@ -1766,6 +1815,75 @@ export default function SpaceCanvas3D({
           </button>
         </div>
 
+        {/* Draw Tools Dropdown (Walls view, Floor, Wall) */}
+        {!isDrawMode ? (
+          <div className="relative" ref={drawMenuRef}>
+            <button
+              type="button"
+              onClick={() => setIsDrawMenuOpen((o) => !o)}
+              aria-expanded={isDrawMenuOpen}
+              aria-haspopup="menu"
+              className={`flex items-center gap-1.5 rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border px-3 py-2 text-xs font-medium transition shadow-md dark:shadow-xl cursor-pointer ${
+                isDrawMenuOpen
+                  ? 'border-amber-400 dark:border-amber-500/60 text-amber-700 dark:text-amber-300'
+                  : 'border-slate-200 dark:border-slate-700/60 text-slate-700 dark:text-slate-200 hover:border-amber-400 dark:hover:border-amber-500/50 hover:text-amber-700 dark:hover:text-amber-300'
+              }`}
+              title="Draw tools & wall visibility"
+            >
+              <PenTool className="h-3.5 w-3.5" />
+              Draw
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform ${
+                  isDrawMenuOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            {isDrawMenuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 mt-1.5 min-w-[150px] overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-1 shadow-xl dark:shadow-2xl"
+              >
+                {viewMode === '3d' && walls.length > 0 && (
+                  <>
+                    <WallsViewButton className="w-full justify-start rounded-lg px-2.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80" />
+                    <div className="my-1 h-px bg-slate-200/80 dark:bg-slate-700/70" />
+                  </>
+                )}
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => startDrawMode('subfloor')}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-amber-700 dark:hover:text-amber-300 transition cursor-pointer"
+                  title="Draw a floor or deck on this space"
+                >
+                  <PenTool className="h-3.5 w-3.5" />
+                  Floor
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => startDrawMode('wall')}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-amber-700 dark:hover:text-amber-300 transition cursor-pointer"
+                  title="Draw partition or curtain walls on this space"
+                >
+                  <PenTool className="h-3.5 w-3.5" />
+                  Wall
+                </button>
+              </div>
+            )}
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={cancelDrawMode}
+            className="flex items-center gap-1.5 rounded-xl bg-amber-100 dark:bg-amber-500/20 border border-amber-400 dark:border-amber-500/50 px-3 py-2 text-xs font-semibold text-amber-800 dark:text-amber-300 transition shadow-md cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+            Stop drawing {drawMode === 'wall' ? 'walls' : 'floors'}
+          </button>
+        )}
+
         {/* AI Render of the current 3D view */}
         {!isDrawMode && (
           <button
@@ -1789,42 +1907,6 @@ export default function SpaceCanvas3D({
         </button>
       </div>
 
-      {/* Right-Edge Vertical Tool Stack: Walls Up, Draw floor, Draw wall */}
-      <div className="absolute top-16 right-4 z-10 flex flex-col items-end gap-2">
-        {viewMode === '3d' && walls.length > 0 && (
-          <WallsViewButton className="rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-700/60 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-amber-400 dark:hover:border-amber-500/50 shadow-md dark:shadow-xl" />
-        )}
-
-        {!isDrawMode ? (
-          <>
-            <button
-              onClick={() => startDrawMode('subfloor')}
-              className="flex items-center gap-1.5 rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-700/60 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-amber-400 dark:hover:border-amber-500/50 hover:text-amber-700 dark:hover:text-amber-300 transition shadow-md dark:shadow-xl cursor-pointer"
-              title="Draw a floor or deck on this space"
-            >
-              <PenTool className="h-3.5 w-3.5" />
-              Floor
-            </button>
-            <button
-              onClick={() => startDrawMode('wall')}
-              className="flex items-center gap-1.5 rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-700/60 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-amber-400 dark:hover:border-amber-500/50 hover:text-amber-700 dark:hover:text-amber-300 transition shadow-md dark:shadow-xl cursor-pointer"
-              title="Draw partition or curtain walls on this space"
-            >
-              <PenTool className="h-3.5 w-3.5" />
-              Wall
-            </button>
-          </>
-        ) : (
-          <button
-            onClick={cancelDrawMode}
-            className="flex items-center gap-1.5 rounded-xl bg-amber-100 dark:bg-amber-500/20 border border-amber-400 dark:border-amber-500/50 px-3 py-2 text-xs font-semibold text-amber-800 dark:text-amber-300 transition shadow-md cursor-pointer"
-          >
-            <X className="h-3.5 w-3.5" />
-            Stop drawing {drawMode === 'wall' ? 'walls' : 'floors'}
-          </button>
-        )}
-      </div>
-
       {/* Applied Toast Notification */}
       {drawNotice && (
         <div className="pointer-events-none absolute bottom-20 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 rounded-xl border border-emerald-300 dark:border-emerald-500/40 bg-emerald-50/95 dark:bg-emerald-950/90 backdrop-blur-md px-4 py-2 text-xs font-semibold text-emerald-800 dark:text-emerald-200 shadow-lg">
@@ -1838,8 +1920,8 @@ export default function SpaceCanvas3D({
         <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-10 flex items-center gap-3 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-amber-300 dark:border-amber-500/40 px-4 py-2.5 shadow-xl dark:shadow-2xl">
           <span className="text-xs text-slate-700 dark:text-slate-200 whitespace-nowrap">
             {drawMode === 'wall'
-              ? `Click points to draw wall · Drag nodes to adjust · Double-click to apply, or click the green node to close · Alt: no snap (${draftPoints.length} pts)`
-              : `Click points to draw sub-floor · Drag nodes to adjust · Click green node or double-click to apply · Alt: no snap (${draftPoints.length} pts)`}
+              ? `Click points to draw wall · Drag nodes to adjust · Double-click to apply, or click the green node to close · Right-click: cancel · Alt: no snap (${draftPoints.length} pts)`
+              : `Click points to draw sub-floor · Drag nodes to adjust · Click green node or double-click to apply · Right-click: cancel · Alt: no snap (${draftPoints.length} pts)`}
           </span>
           <div className="h-4 w-px bg-slate-200 dark:bg-slate-700" />
           <button
@@ -1883,14 +1965,14 @@ export default function SpaceCanvas3D({
         className="pointer-events-none absolute z-30 rounded-md bg-slate-900/90 dark:bg-white/95 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-white dark:text-slate-900 shadow-md"
       />
 
-      {/* Selected product and its current finishes (bottom-right, fades in/out with the selection) */}
+      {/* Selected product and its current finishes (top-right below Add Product, fades in/out with the selection) */}
       {(() => {
         const sel = selectedItemId ? items.find((i) => i.instanceId === selectedItemId) : null
         return <SelectedProductCard item={sel} product={sel ? productsMap[sel.productId] : null} currency={currency} hidden={isDrawMode}
             onRotate={onRotateItem ? (id, rotation) => onRotateItem(id, { rotation: Number(rotation.toFixed(4)) }) : undefined}
             onConfigure={onChangeItemSwatch ? (id, rect) => {
               // Toggle the finish pop-up beside the product on screen (same pop-up as right-click); if the product is
-              // off screen, above the Configure button instead.
+              // off screen, below the Configure button instead.
               if (swatchMenu?.instanceId === id && swatchMenu.fromCard) return setSwatchMenu(null)
               const r = rootRef.current?.getBoundingClientRect()
               const ox = r?.left || 0, oy = r?.top || 0
@@ -1898,7 +1980,7 @@ export default function SpaceCanvas3D({
               const onScreen = p && r && p.right > r.left && p.left < r.right && p.bottom > r.top && p.top < r.bottom
               setSwatchMenu(onScreen
                 ? { instanceId: id, x: p.right - ox + 12, xAlt: p.left - ox - 12, y: (p.top + p.bottom) / 2 - oy - 120, placement: 'beside', fromCard: true }
-                : { instanceId: id, x: rect.right - ox, y: rect.top - oy - 8, placement: 'above', fromCard: true })
+                : { instanceId: id, x: rect.left - ox, y: rect.bottom - oy + 8, placement: 'cursor', fromCard: true })
             } : undefined}
             configuring={Boolean(sel && swatchMenu?.instanceId === sel.instanceId)}
             onDuplicate={onDuplicateItem}
