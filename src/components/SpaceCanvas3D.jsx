@@ -7,6 +7,7 @@ import {
   BrickWall,
   Check,
   ChevronDown,
+  Footprints,
   Layers,
   PenTool,
   Plus,
@@ -23,6 +24,7 @@ import SelectedElementCard from './SelectedElementCard'
 import { cycleWallsView, WallsViewButton, WallsViewController } from './WallsView'
 import AiRenderModal from './AiRenderModal'
 import CaptureBridge from './CaptureBridge'
+import InteriorControls, { DEFAULT_LENS, LENSES, STRAIGHT_LENSES } from './InteriorControls'
 import RedrawOnLoad from './RedrawOnLoad'
 import { DrawingOverlayControl, DrawingPlane, underlayFor, useDrawingOverlay } from './DrawingOverlay'
 import { getItemFinishSummary } from '../utils/materialUtils'
@@ -75,6 +77,23 @@ function DropBridge({ dropRef, invalidateRef }) {
       }
       return { left, right, top, bottom }
     }
+    // The middle of the canvas, in client pixels: the first-person aiming dot.
+    dropRef.current.center = () => {
+      const r = gl.domElement.getBoundingClientRect()
+      return { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }
+    }
+    // Which of the groups (Map key -> object) is nearest under a screen point, or null.
+    const shown = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true }
+    dropRef.current.pick = (clientX, clientY, groups) => {
+      const r = gl.domElement.getBoundingClientRect()
+      ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), camera)
+      let best = null, bestD = Infinity
+      for (const [key, obj] of groups) {
+        const h = ray.intersectObject(obj, true).find((x) => shown(x.object) && x.object.material?.visible !== false)
+        if (h && h.distance < bestD) { best = key; bestD = h.distance }
+      }
+      return best
+    }
     return () => { dropRef.current = null }
   }, [gl, camera, dropRef])
   const invalidate = useThree((s) => s.invalidate)
@@ -89,6 +108,7 @@ function CameraRig({ width, depth, spaceKey, viewMode, controlsRef }) {
   const { camera, invalidate } = useThree()
 
   useEffect(() => {
+    if (viewMode === 'interior') return // InteriorControls places the camera
     const maxDim = Math.max(width, depth, 8)
     if (viewMode === '2d') {
       camera.position.set(0, maxDim * 1.28, 0.01)
@@ -792,7 +812,14 @@ export default function SpaceCanvas3D({
   onBatchSwatchByProduct,
   hotkeysEnabled = true,
 }) {
-  const [viewMode, setViewMode] = useState('3d')
+  const [viewMode, setViewMode] = useState('3d') // '3d' | '2d' | 'interior' (eye-level walk-through)
+  const [lens, setLens] = useState(DEFAULT_LENS) // interior view focal length, mm
+  const lockRef = useRef(null) // interior view: captures the mouse for first-person look
+  const [mouseLook, setMouseLook] = useState(false)
+  const [aimItemId, setAimItemId] = useState(null) // the product under the dot
+  const aimRef = useRef(null) // crosshair actions for InteriorControls: down, up, context, move
+  const carryRef = useRef(null) // the product being carried with the dot
+  const [carrying, setCarrying] = useState(false)
   const [showGrid, setShowGrid] = useState(true)
   const [fitKey, setFitKey] = useState(0) // bumped by Shift+Z to re-frame the camera
   const [drawMode, setDrawMode] = useState(null) // null | 'subfloor' | 'wall'
@@ -1049,6 +1076,8 @@ export default function SpaceCanvas3D({
     }
     if (key === 'm') {
       if (!isDrawMode) setViewMode((v) => (v === '3d' ? '2d' : '3d'))
+    } else if (key === 'i') {
+      if (!isDrawMode) setViewMode((v) => (v === 'interior' ? '3d' : 'interior'))
     } else if (key === 'w' || key === 'l') {
       if (drawMode === 'wall') cancelDrawMode()
       else startDrawMode('wall')
@@ -1190,6 +1219,10 @@ export default function SpaceCanvas3D({
   const handlePlaneClick = (e) => {
     e.stopPropagation()
     if (justDraggedRef.current || wasCameraDrag(e)) return
+    if (viewMode === 'interior' && !isDrawMode) {
+      if (e.button === 0) lockRef.current?.()
+      return
+    }
     if (isDrawMode) {
       if (e.button !== 0) return
       const [sx, sz] = getSnappedPoint(e, { ortho: true })
@@ -1629,6 +1662,87 @@ export default function SpaceCanvas3D({
     clearTimeout(finishHintTimer.current)
     if (finishHintRef.current) finishHintRef.current.style.display = 'none'
   }
+  // First-person crosshair (interior view, mouse captured): the dot acts like the pointer. Hold left-click on a
+  // product to carry it, keeping the spot where it was grabbed; release to put it down, Esc puts it back.
+  // Right-click a product for its finishes (the mouse is let go so the menu can be used).
+  const aimPoint = () => dropRef.current?.center?.()
+  const aimPick = () => {
+    const c = aimPoint()
+    return c ? dropRef.current.pick(c.clientX, c.clientY, itemGroupsRef.current) : null
+  }
+  const dropCarry = (commit) => {
+    const d = carryRef.current
+    if (!d) return
+    carryRef.current = null
+    itemDragRef.current = null
+    setCarrying(false)
+    if (d.moved && commit) onMoveItem(d.id, Number(d.x.toFixed(3)), Number(d.z.toFixed(3)), null)
+    else if (d.moved) {
+      itemGroupsRef.current.get(d.id)?.position.set(d.orig.x, d.orig.y, d.orig.z)
+      invalidateRef.current?.()
+    }
+  }
+  aimRef.current = {
+    down: () => {
+      if (carryRef.current) return
+      const id = aimPick()
+      const item = id && items.find((it) => it.instanceId === id)
+      const c = aimPoint()
+      const hit = item && c && dropRef.current(c.clientX, c.clientY)
+      if (!item) return
+      if (selectedItemId !== id) onSelectItem(id)
+      if (!hit) return
+      carryRef.current = {
+        id,
+        dx: item.x - hit.x,
+        dz: item.z - hit.z,
+        orig: { x: item.x, y: Number(item.y) || 0, z: item.z },
+        x: item.x,
+        z: item.z,
+        moved: false,
+      }
+      itemDragRef.current = { cancel: () => dropCarry(false) }
+      setCarrying(true)
+    },
+    up: () => dropCarry(true),
+    context: () => {
+      const id = aimPick()
+      if (!id || !onChangeItemSwatch) return
+      const it = items.find((i) => i.instanceId === id)
+      if (!variantEntriesOf(it && productsMap[it.productId]).length) return
+      const c = aimPoint()
+      const r = rootRef.current?.getBoundingClientRect()
+      onSelectItem(id)
+      document.exitPointerLock()
+      setSwatchMenu({ instanceId: id, x: c.clientX - (r?.left || 0) + 12, y: c.clientY - (r?.top || 0) + 12 })
+    },
+    move: () => {
+      const d = carryRef.current
+      if (!d) {
+        const id = aimPick()
+        if (id !== aimItemId) setAimItemId(id)
+        return
+      }
+      const c = aimPoint()
+      const p = c && dropRef.current(c.clientX, c.clientY)
+      const obj = itemGroupsRef.current.get(d.id)
+      if (!p || !obj) return // looking above the horizon: the product stays where it is
+      const halfW = width / 2 - 0.35, halfD = depth / 2 - 0.35
+      d.x = Math.max(-halfW, Math.min(halfW, p.x + d.dx))
+      d.z = Math.max(-halfD, Math.min(halfD, p.z + d.dz))
+      d.moved = true
+      obj.position.set(d.x, getSurfaceElevationAt(d.x, d.z, subFloors), d.z)
+      invalidateRef.current?.()
+    },
+  }
+  const onMouseLook = (on) => {
+    setMouseLook(on)
+    if (!on) {
+      dropCarry(false) // Esc while carrying puts the product back
+      setAimItemId(null)
+    }
+  }
+
   const handleItemHover = (id) => {
     hideFinishHint()
     if (!id || !onChangeItemSwatch || isDrawMode || draggingId || swatchMenu) return
@@ -1813,6 +1927,19 @@ export default function SpaceCanvas3D({
             <Layers className="h-3.5 w-3.5" />
             2D
           </button>
+          <button
+            onClick={() => setViewMode('interior')}
+            disabled={isDrawMode}
+            title="Interior: stand in the room at eye height and walk around (I)"
+            className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
+              viewMode === 'interior'
+                ? 'bg-slate-900 dark:bg-slate-700 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+            }`}
+          >
+            <Footprints className="h-3.5 w-3.5" />
+            Interior
+          </button>
         </div>
 
         {/* Draw Tools Dropdown (Walls view, Floor, Wall) */}
@@ -1888,9 +2015,9 @@ export default function SpaceCanvas3D({
         {!isDrawMode && (
           <button
             onClick={() => setIsRenderOpen(true)}
-            disabled={viewMode !== '3d'}
+            disabled={viewMode === '2d'}
             className="flex items-center gap-1.5 rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-700/60 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-amber-400 dark:hover:border-amber-500/50 hover:text-amber-700 dark:hover:text-amber-300 transition shadow-md dark:shadow-xl cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-            title={viewMode === '3d' ? 'Generate a photorealistic render of this view' : 'Switch to 3D to render'}
+            title={viewMode !== '2d' ? 'Generate a photorealistic render of this view' : 'Switch to 3D or Interior to render'}
           >
             <ImagePlus className="h-3.5 w-3.5" />
             AI Render
@@ -1912,6 +2039,30 @@ export default function SpaceCanvas3D({
         <div className="pointer-events-none absolute bottom-20 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 rounded-xl border border-emerald-300 dark:border-emerald-500/40 bg-emerald-50/95 dark:bg-emerald-950/90 backdrop-blur-md px-4 py-2 text-xs font-semibold text-emerald-800 dark:text-emerald-200 shadow-lg">
           <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
           <span>{drawNotice}</span>
+        </div>
+      )}
+
+      {viewMode === 'interior' && mouseLook && (
+        <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2">
+          <div
+            className={`rounded-full ring-2 transition-all ${
+              aimItemId ? 'h-3 w-3 bg-amber-400 ring-slate-900/60' : 'h-1.5 w-1.5 bg-white ring-slate-900/50'
+            }`}
+          />
+          {aimItemId && (() => {
+            const it = items.find((i) => i.instanceId === aimItemId)
+            const product = it && productsMap[it.productId]
+            if (!product) return null
+            const finishes = onChangeItemSwatch && variantEntriesOf(product).length > 0
+            return (
+              <div className="absolute left-1/2 top-5 -translate-x-1/2 whitespace-nowrap rounded-lg bg-slate-900/80 px-2.5 py-1 text-center text-[11px] text-white shadow-lg">
+                <div className="font-semibold">{product.name}</div>
+                <div className="text-slate-300">
+                  {carrying ? 'Release to put down · Esc to put back' : `Hold left-click to move${finishes ? ' · Right-click for finishes' : ''}`}
+                </div>
+              </div>
+            )
+          })()}
         </div>
       )}
 
@@ -1938,6 +2089,33 @@ export default function SpaceCanvas3D({
           >
             Cancel
           </button>
+        </div>
+      ) : viewMode === 'interior' ? (
+        <div className="absolute bottom-4 left-4 z-10 flex items-center gap-3 rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur border border-slate-200 dark:border-slate-800 px-3 py-1.5 text-[11px] text-slate-600 dark:text-slate-400 shadow-xs">
+          <span>
+            {mouseLook
+              ? 'Move the mouse to look · W A S D to walk · Shift to run · Aim the dot at a product: hold left-click to move it, right-click for finishes · Esc to free the mouse'
+              : 'Click the floor to look with the mouse · W A S D to walk · Shift to run · or drag to look'}
+          </span>
+          <div className="h-4 w-px bg-slate-200 dark:bg-slate-700" />
+          <div className="flex items-center gap-1" role="group" aria-label="Lens">
+            <span className="mr-0.5">Lens</span>
+            {LENSES.map((mm) => (
+              <button
+                key={mm}
+                onClick={() => setLens(mm)}
+                title={STRAIGHT_LENSES.has(mm) ? `${mm} mm lens with straight verticals: walls stay upright when you look up or down` : `${mm} mm lens`}
+                aria-pressed={lens === mm}
+                className={`rounded-md px-1.5 py-0.5 font-medium transition cursor-pointer ${
+                  lens === mm
+                    ? 'bg-slate-900 dark:bg-slate-700 text-white'
+                    : 'hover:text-slate-900 dark:hover:text-slate-200'
+                }`}
+              >
+                {mm}mm
+              </button>
+            ))}
+          </div>
         </div>
       ) : (
         <div className="pointer-events-none absolute bottom-4 left-4 z-10 flex items-center gap-2 rounded-lg bg-white/85 dark:bg-slate-900/75 backdrop-blur px-3 py-1.5 text-[11px] text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800 shadow-xs">
@@ -2047,6 +2225,21 @@ export default function SpaceCanvas3D({
           controlsRef={controlsRef}
         />
 
+        {viewMode === 'interior' ? (
+          <InteriorControls
+            spaceKey={activeSpace.id}
+            width={width}
+            depth={depth}
+            walls={walls}
+            subFloors={subFloors}
+            lens={lens}
+            lockRef={lockRef}
+            onLockChange={onMouseLook}
+            aimRef={aimRef}
+            isBusy={() => Boolean(itemDragRef.current)}
+            enabled={!isRenderOpen}
+          />
+        ) : (
         <OrbitControls
           ref={controlsRef}
           makeDefault
@@ -2060,6 +2253,7 @@ export default function SpaceCanvas3D({
           minDistance={3}
           maxDistance={Math.max(width, depth) * 3.2}
         />
+        )}
 
         {/* Subtle Architectural Reference Grid */}
         {showGrid && (
