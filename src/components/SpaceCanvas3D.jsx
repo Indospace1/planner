@@ -1084,7 +1084,7 @@ export default function SpaceCanvas3D({
     }
     if (viewMode === 'interior' && key === 'f') {
       e.preventDefault()
-      setAutoLook((v) => !v)
+      toggleAutoLook(!autoLook)
       return
     }
     if (key === 'm') {
@@ -1747,8 +1747,17 @@ export default function SpaceCanvas3D({
       invalidateRef.current?.()
     },
   }
+  const toggleAutoLook = (next) => {
+    setAutoLook(next)
+    if (next) {
+      lockRef.current?.()
+    } else if (document.pointerLockElement) {
+      document.exitPointerLock?.()
+    }
+  }
   const onMouseLook = (on) => {
     setMouseLook(on)
+    setAutoLook(on)
     if (!on) {
       dropCarry(false) // Esc while carrying puts the product back
       setAimItemId(null)
@@ -1791,7 +1800,7 @@ export default function SpaceCanvas3D({
     <div
       className={`${
         isWalkthrough ? 'fixed inset-0 z-40' : 'relative isolate flex-1'
-      } bg-slate-100 dark:bg-gradient-to-b dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 overflow-hidden transition-colors`}
+      } ${isWalkthrough && (mouseLook || autoLook) ? 'cursor-none' : ''} bg-slate-100 dark:bg-gradient-to-b dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 overflow-hidden transition-colors`}
       ref={rootRef}
       onPointerUp={handlePointerUp}
       onPointerDownCapture={(e) => {
@@ -1912,17 +1921,17 @@ export default function SpaceCanvas3D({
               </span>
               <button
                 type="button"
-                onClick={() => setAutoLook((v) => !v)}
-                aria-pressed={autoLook}
-                title="Toggle Auto Look (F): turn camera automatically when moving the mouse"
+                onClick={() => toggleAutoLook(!autoLook)}
+                aria-pressed={autoLook || mouseLook}
+                title="Toggle FPS Auto Look (F): hides cursor and rotates freely with mouse"
                 className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[10.5px] font-semibold transition cursor-pointer ${
-                  autoLook
+                  autoLook || mouseLook
                     ? 'border-amber-400 bg-amber-100 text-amber-900 dark:border-amber-500/60 dark:bg-amber-500/20 dark:text-amber-200'
                     : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:border-amber-400 dark:hover:border-amber-500/50'
                 }`}
               >
                 <kbd className="rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-1 py-0.2 font-mono text-[9.5px] font-bold">F</kbd>
-                <span>{autoLook ? 'Auto Look: On' : 'Auto Look: Off'}</span>
+                <span>{autoLook || mouseLook ? 'Auto Look: On' : 'Auto Look: Off'}</span>
               </button>
             </div>
           </div>
@@ -2133,7 +2142,7 @@ export default function SpaceCanvas3D({
         </div>
       )}
 
-      {viewMode === 'interior' && mouseLook && (
+      {viewMode === 'interior' && (mouseLook || autoLook) && (
         <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2">
           <div
             className={`rounded-full ring-2 transition-all ${
