@@ -816,6 +816,7 @@ export default function SpaceCanvas3D({
   const [lens, setLens] = useState(DEFAULT_LENS) // interior view focal length, mm
   const lockRef = useRef(null) // interior view: captures the mouse for first-person look
   const [mouseLook, setMouseLook] = useState(false)
+  const [autoLook, setAutoLook] = useState(false)
   const [aimItemId, setAimItemId] = useState(null) // the product under the dot
   const aimRef = useRef(null) // crosshair actions for InteriorControls: down, up, context, move
   const carryRef = useRef(null) // the product being carried with the dot
@@ -1074,6 +1075,18 @@ export default function SpaceCanvas3D({
         return
       }
     }
+    if (viewMode === 'interior' && e.key === 'Escape') {
+      if (swatchMenu || carrying || document.pointerLockElement) return
+      e.preventDefault()
+      setAutoLook(false)
+      setViewMode('3d')
+      return
+    }
+    if (viewMode === 'interior' && key === 'f') {
+      e.preventDefault()
+      setAutoLook((v) => !v)
+      return
+    }
     if (key === 'm') {
       if (!isDrawMode) setViewMode((v) => (v === '3d' ? '2d' : '3d'))
     } else if (key === 'i') {
@@ -1220,7 +1233,6 @@ export default function SpaceCanvas3D({
     e.stopPropagation()
     if (justDraggedRef.current || wasCameraDrag(e)) return
     if (viewMode === 'interior' && !isDrawMode) {
-      if (e.button === 0) lockRef.current?.()
       return
     }
     if (isDrawMode) {
@@ -1773,9 +1785,13 @@ export default function SpaceCanvas3D({
     })
   }
 
+  const isWalkthrough = viewMode === 'interior'
+
   return (
     <div
-      className="relative isolate flex-1 bg-slate-100 dark:bg-gradient-to-b dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 overflow-hidden transition-colors"
+      className={`${
+        isWalkthrough ? 'fixed inset-0 z-40' : 'relative isolate flex-1'
+      } bg-slate-100 dark:bg-gradient-to-b dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 overflow-hidden transition-colors`}
       ref={rootRef}
       onPointerUp={handlePointerUp}
       onPointerDownCapture={(e) => {
@@ -1829,7 +1845,7 @@ export default function SpaceCanvas3D({
           Double-click to finish
         </div>
       )}
-      {/* Top-Left Space Breadcrumb & Area HUD */}
+      {/* Top-Left Space Breadcrumb & Area HUD (plus Walkthrough key guide in full-page mode) */}
       <div className="pointer-events-none absolute top-2 left-2 z-10 flex flex-col gap-1.5">
         <div className="pointer-events-auto inline-flex flex-col gap-1.5 rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-700/60 px-3.5 py-2 shadow-md dark:shadow-xl">
           <div className="flex items-center gap-2">
@@ -1864,7 +1880,54 @@ export default function SpaceCanvas3D({
             )}
           </div>
         </div>
-        {drawing && (
+        {isWalkthrough && (
+          <div className="pointer-events-auto self-start flex flex-col gap-2 rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-700/60 px-3 py-2 text-[11px] text-slate-700 dark:text-slate-200 shadow-md dark:shadow-xl">
+            <div className="flex items-center gap-3">
+              <div className="flex flex-col items-center gap-0.5">
+                <kbd className="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 font-mono text-[10px] font-bold">W</kbd>
+                <div className="flex items-center gap-0.5">
+                  <kbd className="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 font-mono text-[10px] font-bold">A</kbd>
+                  <kbd className="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 font-mono text-[10px] font-bold">S</kbd>
+                  <kbd className="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 font-mono text-[10px] font-bold">D</kbd>
+                </div>
+              </div>
+              <span className="text-slate-400 dark:text-slate-500 text-[10px] font-medium">or</span>
+              <div className="flex flex-col items-center gap-0.5">
+                <kbd className="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 font-mono text-[10px] font-bold">↑</kbd>
+                <div className="flex items-center gap-0.5">
+                  <kbd className="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 font-mono text-[10px] font-bold">←</kbd>
+                  <kbd className="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 font-mono text-[10px] font-bold">↓</kbd>
+                  <kbd className="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 font-mono text-[10px] font-bold">→</kbd>
+                </div>
+              </div>
+              <div className="h-8 w-px bg-slate-200 dark:bg-slate-700" />
+              <div className="flex flex-col leading-tight text-[10.5px] text-slate-500 dark:text-slate-400">
+                <span className="font-semibold text-slate-800 dark:text-slate-100">Walk &amp; Strafe</span>
+                <span>Space: Run · Left-drag: Look</span>
+              </div>
+            </div>
+            <div className="flex items-center justify-between gap-2 border-t border-slate-200/80 dark:border-slate-700/70 pt-1.5">
+              <span className="text-[10.5px] text-slate-500 dark:text-slate-400">
+                {autoLook ? 'Auto Look: Mouse moves screen' : 'Manual: Hold left-click to look'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setAutoLook((v) => !v)}
+                aria-pressed={autoLook}
+                title="Toggle Auto Look (F): turn camera automatically when moving the mouse"
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[10.5px] font-semibold transition cursor-pointer ${
+                  autoLook
+                    ? 'border-amber-400 bg-amber-100 text-amber-900 dark:border-amber-500/60 dark:bg-amber-500/20 dark:text-amber-200'
+                    : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:border-amber-400 dark:hover:border-amber-500/50'
+                }`}
+              >
+                <kbd className="rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-1 py-0.2 font-mono text-[9.5px] font-bold">F</kbd>
+                <span>{autoLook ? 'Auto Look: On' : 'Auto Look: Off'}</span>
+              </button>
+            </div>
+          </div>
+        )}
+        {drawing && !isWalkthrough && (
           <DrawingOverlayControl
             overlay={overlay}
             onChange={setOverlay}
@@ -1903,6 +1966,32 @@ export default function SpaceCanvas3D({
 
       {/* Top-Right Canvas Controls */}
       <div className="absolute top-2 right-2 z-20 flex items-center gap-2">
+        {isWalkthrough ? (
+          <>
+            <button
+              type="button"
+              onClick={() => setIsRenderOpen(true)}
+              className="flex items-center gap-1.5 rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-700/60 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-amber-400 dark:hover:border-amber-500/50 hover:text-amber-700 dark:hover:text-amber-300 transition shadow-md dark:shadow-xl cursor-pointer"
+              title="Generate a photorealistic render of this view"
+            >
+              <ImagePlus className="h-3.5 w-3.5" />
+              AI Render
+            </button>
+            <button
+              type="button"
+              onClick={() => { setAutoLook(false); setViewMode('3d') }}
+              title="Exit Walkthrough and return to 3D view (Esc)"
+              className="flex items-center gap-2 rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-700/60 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-amber-400 dark:hover:border-amber-500/50 hover:text-amber-700 dark:hover:text-amber-300 transition shadow-md dark:shadow-xl cursor-pointer"
+            >
+              <kbd className="rounded border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                Esc
+              </kbd>
+              <span>Exit Walkthrough</span>
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </>
+        ) : (
+        <>
         {/* 3D / 2D Plan Switcher */}
         <div className="flex items-center rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-700/60 p-1 shadow-md dark:shadow-xl">
           <button
@@ -1938,7 +2027,7 @@ export default function SpaceCanvas3D({
             }`}
           >
             <Footprints className="h-3.5 w-3.5" />
-            Interior
+            Walkthrough
           </button>
         </div>
 
@@ -2032,6 +2121,8 @@ export default function SpaceCanvas3D({
           <Plus className="h-4 w-4 stroke-[2.5]" />
           Add Product
         </button>
+        </>
+        )}
       </div>
 
       {/* Applied Toast Notification */}
@@ -2094,8 +2185,10 @@ export default function SpaceCanvas3D({
         <div className="absolute bottom-4 left-4 z-10 flex items-center gap-3 rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur border border-slate-200 dark:border-slate-800 px-3 py-1.5 text-[11px] text-slate-600 dark:text-slate-400 shadow-xs">
           <span>
             {mouseLook
-              ? 'Move the mouse to look · W A S D to walk · Shift to run · Aim the dot at a product: hold left-click to move it, right-click for finishes · Esc to free the mouse'
-              : 'Click the floor to look with the mouse · W A S D to walk · Shift to run · or drag to look'}
+              ? 'Move the mouse to look · W A S D to walk · Space to run · Aim the dot at a product: hold left-click to move it, right-click for finishes · Esc to free the mouse'
+              : autoLook
+                ? 'Move the mouse to look · W A S D to walk · Space to run · Press F for manual left-drag'
+                : 'Hold left-click & drag to look · W A S D to walk · Space to run · Press F for auto look'}
           </span>
           <div className="h-4 w-px bg-slate-200 dark:bg-slate-700" />
           <div className="flex items-center gap-1" role="group" aria-label="Lens">
@@ -2146,7 +2239,7 @@ export default function SpaceCanvas3D({
       {/* Selected product and its current finishes (top-right below Add Product, fades in/out with the selection) */}
       {(() => {
         const sel = selectedItemId ? items.find((i) => i.instanceId === selectedItemId) : null
-        return <SelectedProductCard item={sel} product={sel ? productsMap[sel.productId] : null} currency={currency} hidden={isDrawMode}
+        return <SelectedProductCard item={sel} product={sel ? productsMap[sel.productId] : null} currency={currency} hidden={isDrawMode || isWalkthrough}
             onRotate={onRotateItem ? (id, rotation) => onRotateItem(id, { rotation: Number(rotation.toFixed(4)) }) : undefined}
             onConfigure={onChangeItemSwatch ? (id, rect) => {
               // Toggle the finish pop-up beside the product on screen (same pop-up as right-click); if the product is
@@ -2181,7 +2274,7 @@ export default function SpaceCanvas3D({
           <SelectedElementCard
             selectedSubFloor={selectedSubFloor}
             selectedWall={selectedWall}
-            hidden={isDrawMode}
+            hidden={isDrawMode || isWalkthrough}
             onUpdateSubFloor={onUpdateSubFloor}
             onDeleteSubFloor={onDeleteSubFloor}
             onUpdateWall={onUpdateWall}
@@ -2237,7 +2330,8 @@ export default function SpaceCanvas3D({
             onLockChange={onMouseLook}
             aimRef={aimRef}
             isBusy={() => Boolean(itemDragRef.current)}
-            enabled={!isRenderOpen}
+            autoLook={autoLook}
+            enabled={!isRenderOpen && !swatchMenu}
           />
         ) : (
         <OrbitControls

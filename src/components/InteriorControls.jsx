@@ -26,8 +26,8 @@ const BODY = 0.25 // how close to a wall you can stand, in meters
 const WALK_SPEED = 1.8 // m/s
 const RUN_FACTOR = 2
 const ACCEL = 12 // how fast walking speeds up and slows down (1/s)
-const MOUSE_SPEED = 0.0022 // rad per pixel, mouse captured
-const DRAG_SPEED = 0.004 // rad per pixel, dragging
+const MOUSE_SPEED = 0.0014 // rad per pixel, mouse captured
+const DRAG_SPEED = 0.0014 // rad per pixel, mouse move without capture
 const MAX_PITCH = THREE.MathUtils.degToRad(85)
 const MOVE_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'])
 
@@ -82,7 +82,7 @@ function step(x, z, mx, mz, pieces, hw, hd) {
   return [nx, nz]
 }
 
-export default function InteriorControls({ spaceKey, width, depth, walls, subFloors, lens, lockRef, onLockChange, aimRef, isBusy, enabled = true }) {
+export default function InteriorControls({ spaceKey, width, depth, walls, subFloors, lens, lockRef, onLockChange, aimRef, isBusy, autoLook = false, enabled = true }) {
   const { camera, gl, invalidate } = useThree()
   const straightRef = useRef(STRAIGHT_LENSES.has(lens))
   straightRef.current = STRAIGHT_LENSES.has(lens)
@@ -93,6 +93,8 @@ export default function InteriorControls({ spaceKey, width, depth, walls, subFlo
   bounds.current = { hw: width / 2, hd: depth / 2, subFloors }
   const enabledRef = useRef(enabled)
   enabledRef.current = enabled
+  const autoLookRef = useRef(autoLook)
+  autoLookRef.current = autoLook
   const busyRef = useRef(isBusy)
   busyRef.current = isBusy
   const lockCb = useRef(onLockChange)
@@ -212,19 +214,45 @@ export default function InteriorControls({ spaceKey, width, depth, walls, subFlo
     if (!enabled && document.pointerLockElement === gl.domElement) document.exitPointerLock()
   }, [enabled, gl])
 
-  // Without capture: drag to look, turning the same way the mouse moves.
+  // Without capture: hold left-click & drag to look manually, or move mouse freely when autoLook is enabled.
   useEffect(() => {
     const el = gl.domElement
     let last = null
-    const down = (e) => { last = { x: e.clientX, y: e.clientY } }
+    const down = (e) => {
+      if (e.button === 0) last = { x: e.clientX, y: e.clientY }
+    }
     const move = (e) => {
-      if (!last || !enabledRef.current || document.pointerLockElement) return
+      if (!enabledRef.current || document.pointerLockElement || busyRef.current?.()) {
+        last = null
+        return
+      }
+      if (autoLookRef.current) {
+        if (e.target !== el) {
+          last = null
+          return
+        }
+        if (!last) {
+          last = { x: e.clientX, y: e.clientY }
+          return
+        }
+        const dx = e.clientX - last.x, dy = e.clientY - last.y
+        last = { x: e.clientX, y: e.clientY }
+        if (dx === 0 && dy === 0) return
+        look(dx, dy, DRAG_SPEED)
+        return
+      }
+      if (!last || !(e.buttons & 1)) return
       const dx = e.clientX - last.x, dy = e.clientY - last.y
       last = { x: e.clientX, y: e.clientY }
-      if (!e.buttons || busyRef.current?.()) return
+      if (dx === 0 && dy === 0) return
       look(dx, dy, DRAG_SPEED)
     }
-    const up = () => { last = null }
+    const up = () => {
+      if (!autoLookRef.current) last = null
+    }
+    const leave = () => {
+      if (autoLookRef.current) last = null
+    }
     const wheel = (e) => {
       if (!enabledRef.current) return
       e.preventDefault()
@@ -235,11 +263,13 @@ export default function InteriorControls({ spaceKey, width, depth, walls, subFlo
       invalidate()
     }
     el.addEventListener('pointerdown', down)
+    el.addEventListener('pointerleave', leave)
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
     el.addEventListener('wheel', wheel, { passive: false })
     return () => {
       el.removeEventListener('pointerdown', down)
+      el.removeEventListener('pointerleave', leave)
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
       el.removeEventListener('wheel', wheel)
@@ -256,8 +286,14 @@ export default function InteriorControls({ spaceKey, width, depth, walls, subFlo
     }
     const down = (e) => {
       if (!enabledRef.current || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.code === 'Space' || e.key === ' ') {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        s.current.run = true
+        invalidate()
+        return
+      }
       const k = e.key.toLowerCase()
-      s.current.run = e.shiftKey
       if (!MOVE_KEYS.has(k)) return
       e.preventDefault()
       e.stopImmediatePropagation()
@@ -265,10 +301,16 @@ export default function InteriorControls({ spaceKey, width, depth, walls, subFlo
       invalidate()
     }
     const up = (e) => {
-      s.current.run = e.shiftKey
+      if (e.code === 'Space' || e.key === ' ') {
+        s.current.run = false
+        return
+      }
       s.current.keys.delete(e.key.toLowerCase())
     }
-    const blur = () => s.current.keys.clear()
+    const blur = () => {
+      s.current.keys.clear()
+      s.current.run = false
+    }
     window.addEventListener('keydown', down, true)
     window.addEventListener('keyup', up, true)
     window.addEventListener('blur', blur)
