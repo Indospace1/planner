@@ -2,7 +2,9 @@ import React, { useEffect, useState } from 'react'
 import {
   Box,
   CheckCircle2,
+  ChevronDown,
   ClipboardList,
+  FileText,
   Download,
   Layers,
   LayoutGrid,
@@ -26,6 +28,8 @@ export default function FulfillmentModal({
   const [groupMode, setGroupMode] = useState('space') // 'space' | 'sku'
   const [pdfBusy, setPdfBusy] = useState('') // '' | 'user' | 'client'
   const [pdfError, setPdfError] = useState('')
+  const [spacePdf, setSpacePdf] = useState('') // spaceId being built
+  const [boqMenu, setBoqMenu] = useState(null) // { id, top, right } of the open per-space BOQ menu
 
   useEffect(() => {
     setMergedSent(false)
@@ -36,10 +40,14 @@ export default function FulfillmentModal({
   // Esc closes the dialog, like the other dialogs.
   useEffect(() => {
     if (!isOpen) return undefined
-    const onKey = (e) => { if (e.key === 'Escape') onClose() }
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return
+      if (boqMenu) setBoqMenu(null)
+      else onClose()
+    }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [isOpen, onClose])
+  }, [isOpen, onClose, boqMenu])
 
   if (!isOpen || !project) return null
 
@@ -74,6 +82,34 @@ export default function FulfillmentModal({
       setPdfError("The PDF couldn't be made. Try again.")
     } finally {
       setPdfBusy('')
+    }
+  }
+
+  // BOQ for one space: the same PDF, built from that space alone.
+  const handleSpacePdf = async (space, audience) => {
+    setBoqMenu(null)
+    setSpacePdf(space.spaceId)
+    setPdfError('')
+    try {
+      await downloadBoqPdf({
+        project,
+        user,
+        currency,
+        audience,
+        spaceName: space.parentName ? `${space.parentName} ${space.spaceName}` : space.spaceName,
+        fulfillment: {
+          spaceGroups: [space],
+          rows: space.items,
+          totalValue: space.subtotal,
+          totalUnits: space.totalUnits,
+          spaceCount: 1,
+        },
+      })
+    } catch (err) {
+      console.error('Space BOQ PDF failed', err)
+      setPdfError("The PDF couldn't be made. Try again.")
+    } finally {
+      setSpacePdf('')
     }
   }
 
@@ -163,7 +199,7 @@ export default function FulfillmentModal({
         </div>
 
         {/* Line Items Table */}
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="flex-1 overflow-y-auto p-6" onScroll={() => boqMenu && setBoqMenu(null)}>
           {fulfillment.rows.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 p-10 text-center text-sm text-slate-500 dark:text-slate-400">
               No products in this project yet. Open a space and add some from the catalog.
@@ -217,6 +253,58 @@ export default function FulfillmentModal({
                       {space.items.length > 0 && (
                         <>
                           <span className="h-3.5 w-px bg-slate-200 dark:bg-slate-700" />
+                          <div>
+                            <button
+                              type="button"
+                              title="Download the BOQ for this space"
+                              aria-haspopup="menu"
+                              aria-expanded={boqMenu?.id === space.spaceId}
+                              disabled={Boolean(spacePdf) || Boolean(pdfBusy)}
+                              onClick={(e) => {
+                                // Fixed position from the button, so the card's overflow-hidden can't clip it.
+                                const r = e.currentTarget.getBoundingClientRect()
+                                setBoqMenu((m) => (m?.id === space.spaceId
+                                  ? null
+                                  : { id: space.spaceId, top: r.bottom + 4, right: window.innerWidth - r.right }))
+                              }}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer shadow-2xs"
+                            >
+                              {spacePdf === space.spaceId
+                                ? <Loader2 className="h-3 w-3 animate-spin" />
+                                : <FileText className="h-3 w-3" />}
+                              {spacePdf === space.spaceId ? 'Preparing…' : 'BOQ'}
+                              <ChevronDown className="h-3 w-3 opacity-60" />
+                            </button>
+                            {boqMenu?.id === space.spaceId && (
+                              <>
+                                <div className="fixed inset-0 z-[60]" onClick={() => setBoqMenu(null)} />
+                                <div
+                                  role="menu"
+                                  style={{ top: boqMenu.top, right: boqMenu.right }}
+                                  className="fixed z-[61] w-48 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 py-1 shadow-lg"
+                                >
+                                  {[
+                                    { audience: 'user', label: 'BOQ (.pdf)', hint: 'Your designer price' },
+                                    { audience: 'client', label: 'Client BOQ (.pdf)', hint: 'Client price' },
+                                  ].map(({ audience, label, hint }) => (
+                                    <button
+                                      key={audience}
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => handleSpacePdf(space, audience)}
+                                      className="flex w-full items-start gap-2 px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                                    >
+                                      <Download className="mt-0.5 h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+                                      <span>
+                                        <span className="block text-[11px] font-semibold text-slate-800 dark:text-slate-100">{label}</span>
+                                        <span className="block text-[10px] text-slate-500 dark:text-slate-400">{hint}</span>
+                                      </span>
+                                    </button>
+                                  ))}
+                                </div>
+                              </>
+                            )}
+                          </div>
                           {sentSpaceIds[space.spaceId] ? (
                             <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
                               <CheckCircle2 className="h-3.5 w-3.5" />

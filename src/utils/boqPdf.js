@@ -451,5 +451,6 @@ export async function buildBoqPdf({ project, user, fulfillment, currency, audien
 export async function downloadBoqPdf(args) {
   const doc = await buildBoqPdf(args)
   const suffix = args.audience === 'client' ? '-BOQ-client' : '-BOQ'
-  doc.save(`${safeName(args.project.name)}${suffix}.pdf`)
+  const space = args.spaceName ? `-${safeName(args.spaceName)}` : ''
+  doc.save(`${safeName(args.project.name)}${space}${suffix}.pdf`)
 }
