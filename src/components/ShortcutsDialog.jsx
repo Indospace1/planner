@@ -15,8 +15,11 @@ const GROUPS = [
   {
     title: 'Selected product',
     keys: [
-      [['Ctrl', 'D'], 'Duplicate'],
-      [['R'], 'Rotate 90°'],
+      [['Shift', 'Click'], 'Add or remove a product from the selection'],
+      [['Shift', 'Drag'], 'Select the products in a box (drag on the floor)'],
+      [['Drag'], 'Move the product, or the whole group when several are selected'],
+      [['Ctrl', 'D'], 'Duplicate (the whole group when several are selected)'],
+      [['R'], 'Rotate 90° (a group turns around its middle)'],
       [['<', '>'], 'Rotate 45° left / right'],
       [['←', '↑', '→', '↓'], 'Nudge product, sub-floor or wall 5 cm (Shift: 50 cm)'],
       [['Del'], 'Delete (also sub-floors and walls)'],

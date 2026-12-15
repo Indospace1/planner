@@ -3,6 +3,7 @@ import { Box, Copy, Palette, RotateCw, Trash2, X } from 'lucide-react'
 import { getResolvedSwatchesForItem, getSwatchDisplay } from '../utils/materialUtils'
 import { formatCurrency } from '../services/authService'
 import { variantEntriesOf } from './SwatchPopup'
+import { DraftNumberInput } from './SelectedElementCard'
 
 const FADE_MS = 200
 
@@ -17,6 +18,7 @@ const optionTitle = (key, option) =>
 //   onConfigure(instanceId, rect)   opens or closes the finish pop-up; rect is the Configure button's client rect
 //   configuring                     the pop-up is open for this item
 //   onDuplicate(instanceId)         places a copy of the item
+//   onLift(instanceId, meters)      pillows only: height above the floor, so they can sit on a sofa
 export default function SelectedProductCard({
   item,
   product,
@@ -26,6 +28,7 @@ export default function SelectedProductCard({
   onConfigure,
   configuring = false,
   onDuplicate,
+  onLift,
   onDelete,
   onClose,
 }) {
@@ -211,9 +214,41 @@ export default function SelectedProductCard({
           )}
         </div>
       )}
+
+      {onLift && (
+        <div className={`mt-2 border-t border-emerald-200/70 dark:border-emerald-500/20 pt-2 ${interactive}`}>
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor={`lift-${it.instanceId}`} className="text-[10px] font-semibold text-emerald-800 dark:text-emerald-300">
+              Height above floor (cm)
+            </label>
+            <DraftNumberInput
+              key={it.instanceId}
+              min={0}
+              max={MAX_LIFT_CM}
+              step={1}
+              value={Math.round((Number(it.lift) || 0) * 100)}
+              onCommit={(cm) => onLift(it.instanceId, cm / 100)}
+              className="w-16 rounded-md border border-emerald-300/80 dark:border-slate-700 bg-white dark:bg-slate-900 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:outline-none"
+            />
+          </div>
+          <input
+            id={`lift-${it.instanceId}`}
+            type="range"
+            min="0"
+            max={MAX_LIFT_CM}
+            step="1"
+            tabIndex={tab}
+            value={Math.round((Number(it.lift) || 0) * 100)}
+            onChange={(e) => onLift(it.instanceId, Number(e.target.value) / 100)}
+            className="mt-1.5 h-1 w-full cursor-pointer accent-emerald-500"
+          />
+        </div>
+      )}
     </div>
   )
 }
+
+const MAX_LIFT_CM = 150
 
 // Rotation in radians as whole degrees, -179…180.
 function angleOf(rad = 0) {

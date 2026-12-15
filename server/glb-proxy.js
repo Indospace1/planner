@@ -11,7 +11,7 @@ import { optimizeGlb } from './glb-optimize.js';
 // Add &raw=1 to get the original file. Set GLB_OPTIMIZE=0 to turn optimizing off.
 
 const MAX_FILE = 80 * 1024 * 1024;   // refuse bigger model files
-const CACHE_VERSION = 'v1';          // bump when optimizeGlb changes, so old cached files are not reused
+const CACHE_VERSION = 'v2';          // bump when optimizeGlb changes, so old cached files are not reused
 const DEFAULT_HOSTS = ['storage.googleapis.com', 'gopro.indospacegroup.com'];
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
@@ -47,11 +47,14 @@ export function glbProxyMiddleware(root, env = {}) {
     return Buffer.concat(chunks.map((c) => Buffer.from(c)));
   }
 
-  function sendGlb(res, buf, extra = {}) {
+  // The URL stays the same when optimizeGlb changes, so browsers must revalidate: the ETag is the cache file name
+  // (which includes CACHE_VERSION), and an unchanged model costs only a 304.
+  function sendGlb(res, buf, extra = {}, etag = null) {
     res.statusCode = 200;
     res.setHeader('Content-Type', 'model/gltf-binary');
     res.setHeader('Content-Length', buf.length);
-    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('Cache-Control', etag ? 'no-cache' : 'no-store');
+    if (etag) res.setHeader('ETag', etag);
     for (const [k, v] of Object.entries(extra)) res.setHeader(k, v);
     res.end(buf);
   }
@@ -80,7 +83,11 @@ export function glbProxyMiddleware(root, env = {}) {
       if (!optimize || url.searchParams.get('raw') === '1') return sendGlb(res, await download(target), { 'X-GLB-Cache': 'BYPASS' });
 
       const cacheFile = cacheFileFor(target);
-      if (fs.existsSync(cacheFile)) return sendGlb(res, fs.readFileSync(cacheFile), { 'X-GLB-Cache': 'HIT' });
+      const etag = `"${path.basename(cacheFile, '.glb')}"`;
+      if (fs.existsSync(cacheFile)) {
+        if (req.headers['if-none-match'] === etag) { res.statusCode = 304; res.setHeader('ETag', etag); res.setHeader('Cache-Control', 'no-cache'); return res.end(); }
+        return sendGlb(res, fs.readFileSync(cacheFile), { 'X-GLB-Cache': 'HIT' }, etag);
+      }
 
       let job = inflight.get(cacheFile);
       if (!job) {
@@ -103,7 +110,8 @@ export function glbProxyMiddleware(root, env = {}) {
         inflight.set(cacheFile, job);
       }
       const { buf, rawLen, status } = await job;
-      return sendGlb(res, buf, { 'X-GLB-Cache': status, 'X-GLB-Original-Bytes': rawLen, 'X-GLB-Optimized-Bytes': buf.length });
+      // A failed optimize serves the original once; don't let browsers keep it.
+      return sendGlb(res, buf, { 'X-GLB-Cache': status, 'X-GLB-Original-Bytes': rawLen, 'X-GLB-Optimized-Bytes': buf.length }, status === 'FAILED' ? null : etag);
     } catch (err) {
       res.statusCode = err.status || 502;
       res.setHeader('Content-Type', 'application/json');

@@ -295,6 +295,7 @@ export default function CreateProjectModal({ isOpen, onCreateProject, onClose })
                       type="number"
                       min="4"
                       max="250"
+                      step="any"
                       value={width}
                       onChange={(e) => setWidth(e.target.value)}
                       className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none"
@@ -306,6 +307,7 @@ export default function CreateProjectModal({ isOpen, onCreateProject, onClose })
                       type="number"
                       min="4"
                       max="250"
+                      step="any"
                       value={depth}
                       onChange={(e) => setDepth(e.target.value)}
                       className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none"

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertCircle, Box, Check, ChevronLeft, ChevronRight, Loader2, Move, Plus, RefreshCw, Search } from 'lucide-react'
 import { endTask, startTask } from '../services/modelLoader'
-import { fetchCategoryGroups, fetchProductBySku, fetchProductsByCategory } from '../services/productApi'
+import { fetchCategoryGroups, fetchProductBySku, fetchProductsByCategory, searchProductsAllGroups } from '../services/productApi'
 import { formatCurrency } from '../services/authService'
 
 // Triconville 3D product library inside the inspector, adapted from 2d_floorplan's product tray:
@@ -9,9 +9,11 @@ import { formatCurrency } from '../services/authService'
 // Click a card to add it to the space, or drag it onto the floor to place it exactly there.
 
 const PAGE_LIMIT = 36
-// The catalog API has no all-products list, so the library opens on Furniture. Search covers the selected
-// group or sub-category on the server.
+// The catalog API has no all-products list, so "All" and every name search query each top-level group
+// in parallel and merge the results. The library opens on Furniture.
 const DEFAULT_SLUG = 'furniture-cg42'
+const ALL_SLUG = '__all__'
+const FALLBACK_GROUP_SLUGS = ['furniture-cg42', 'spaces-cg44', 'accessories-cg43']
 export const PRODUCT_DRAG_TYPE = 'application/x-tcv-product'
 
 // Full planner record for a catalog card (GLB, real size, finishes, price). Throws when there is no 3D model.
@@ -64,6 +66,7 @@ export default function ProductLibrary({ currency, onAddProduct }) {
   const [addedSku, setAddedSku] = useState(null)
   const [addError, setAddError] = useState(null)
   const reqRef = useRef(0)
+  const groupSlugsRef = useRef(FALLBACK_GROUP_SLUGS)
   const listScrollRef = useRef(null)
   const sentinelRef = useRef(null)
   const subCatScrollRef = useRef(null)
@@ -71,7 +74,12 @@ export default function ProductLibrary({ currency, onAddProduct }) {
 
   useEffect(() => {
     fetchCategoryGroups()
-      .then(({ groups: g, categories: c }) => { setGroups(g); setCategories(c) })
+      .then(({ groups: g, categories: c }) => {
+        setGroups(g)
+        setCategories(c)
+        const slugs = g.map((x) => x.slug).filter(Boolean)
+        if (slugs.length) groupSlugsRef.current = slugs
+      })
       .catch(() => {}) // the product list still works without chips
   }, [])
 
@@ -80,7 +88,11 @@ export default function ProductLibrary({ currency, onAddProduct }) {
     setLoading(true)
     setError(null)
     try {
-      const res = await fetchProductsByCategory(nextSlug, { page: nextPage, limit: PAGE_LIMIT, search: nextQ })
+      const opts = { page: nextPage, limit: PAGE_LIMIT, search: nextQ }
+      // A name search ignores the selected category and covers the whole catalog.
+      const res = nextQ || nextSlug === ALL_SLUG
+        ? await searchProductsAllGroups(groupSlugsRef.current, opts)
+        : await fetchProductsByCategory(nextSlug, opts)
       if (req !== reqRef.current) return
       setItems((prev) => {
         if (nextPage === 1) return res.items
@@ -125,10 +137,15 @@ export default function ProductLibrary({ currency, onAddProduct }) {
     return () => clearTimeout(t)
   }, [typed])
 
-  const activeCat = categories.find((c) => c.slug === slug)
-  const activeGroup = groups.find((g) => g.slug === slug) || (activeCat && groups.find((g) => g.id === activeCat.groupId))
+  const isAll = Boolean(q) || slug === ALL_SLUG
+  const activeCat = isAll ? null : categories.find((c) => c.slug === slug)
+  const activeGroup = isAll ? null : groups.find((g) => g.slug === slug) || (activeCat && groups.find((g) => g.id === activeCat.groupId))
   const subCats = activeGroup ? categories.filter((c) => c.groupId === activeGroup.id) : []
-  const nameOfSlug = activeCat?.alias || activeGroup?.alias || 'Furniture'
+  const nameOfSlug = isAll ? 'all products' : activeCat?.alias || activeGroup?.alias || 'Furniture'
+  // In All/search mode each item carries the group slug it came from.
+  const categoryNameOf = (p) =>
+    isAll ? groups.find((g) => g.slug === p.categorySlug)?.alias || 'Catalog 3D' : nameOfSlug
+  const pickCategory = (nextSlug) => { setTyped(''); setQ(''); setSlug(nextSlug) }
 
   const updateSubCatScroll = useCallback(() => {
     const el = subCatScrollRef.current
@@ -165,7 +182,7 @@ export default function ProductLibrary({ currency, onAddProduct }) {
     setAddingSku(prod.sku)
     setAddError(null)
     try {
-      const product = await loadProductForPlanner({ ...prod, categoryName: nameOfSlug }, currency)
+      const product = await loadProductForPlanner({ ...prod, categoryName: categoryNameOf(prod) }, currency)
       onAddProduct(product, 1)
       setAddedSku(prod.sku)
       setTimeout(() => setAddedSku((s) => (s === prod.sku ? null : s)), 1200)
@@ -177,7 +194,7 @@ export default function ProductLibrary({ currency, onAddProduct }) {
     }
   }
 
-  const resetFilters = () => { setTyped(''); setQ(''); setSlug(activeGroup?.slug || DEFAULT_SLUG) }
+  const resetFilters = () => pickCategory(DEFAULT_SLUG)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -188,15 +205,18 @@ export default function ProductLibrary({ currency, onAddProduct }) {
             type="search"
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
-            placeholder={`Search ${nameOfSlug}…`}
+            placeholder="Search all products by name or SKU…"
             aria-label="Search Triconville 3D products"
             className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 py-1.5 pl-8 pr-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none"
           />
         </div>
         {groups.length > 0 && (
           <div className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Category">
+            <button type="button" className={chipClass(isAll)} aria-pressed={isAll} onClick={() => pickCategory(ALL_SLUG)}>
+              All
+            </button>
             {groups.map((g) => (
-              <button key={g.id} type="button" className={chipClass(activeGroup?.id === g.id)} aria-pressed={activeGroup?.id === g.id} onClick={() => setSlug(g.slug)}>
+              <button key={g.id} type="button" className={chipClass(activeGroup?.id === g.id)} aria-pressed={activeGroup?.id === g.id} onClick={() => pickCategory(g.slug)}>
                 {g.alias}
               </button>
             ))}
@@ -223,7 +243,7 @@ export default function ProductLibrary({ currency, onAddProduct }) {
               aria-label="Sub-category"
             >
               {subCats.map((c) => (
-                <button key={c.id || c.slug} type="button" className={chipClass(slug === c.slug, true)} aria-pressed={slug === c.slug} onClick={() => setSlug(c.slug)}>
+                <button key={c.id || c.slug} type="button" className={chipClass(slug === c.slug, true)} aria-pressed={slug === c.slug} onClick={() => pickCategory(c.slug)}>
                   {c.alias}
                 </button>
               ))}
@@ -276,7 +296,7 @@ export default function ProductLibrary({ currency, onAddProduct }) {
           </div>
         ) : !items.length ? (
           <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-800 p-4 text-center text-[11px] text-slate-500 dark:text-slate-400">
-            No 3D products {q ? `match "${q}" in ${nameOfSlug}` : `in ${nameOfSlug}`}.
+            No 3D products {q ? `match "${q}" in any category` : `in ${nameOfSlug}`}.
             <button type="button" onClick={resetFilters} className="mt-2 block w-full rounded-lg bg-slate-100 dark:bg-slate-800 px-3 py-1.5 font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-900 cursor-pointer">
               Reset filters
             </button>
@@ -294,7 +314,7 @@ export default function ProductLibrary({ currency, onAddProduct }) {
                     type="button"
                     draggable
                     onDragStart={(e) => {
-                      e.dataTransfer.setData(PRODUCT_DRAG_TYPE, JSON.stringify({ ...p, categoryName: nameOfSlug }))
+                      e.dataTransfer.setData(PRODUCT_DRAG_TYPE, JSON.stringify({ ...p, categoryName: categoryNameOf(p) }))
                       e.dataTransfer.effectAllowed = 'copy'
                     }}
                     onClick={() => handleAdd(p)}

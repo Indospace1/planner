@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import mockData from './data/mockData.json'
 import {
@@ -191,7 +191,11 @@ export default function App() {
   const history = useUndoHistory(projects, setProjects)
   const [selectedProjectId, setSelectedProjectId] = useState(null)
   const [selectedSpaceId, setSelectedSpaceId] = useState(null)
-  const [selectedItemId, setSelectedItemId] = useState(null)
+  // Selected products, like 2d_floorplan: one id is a normal selection, more is a multi-selection (Shift+click,
+  // Shift+drag box). selectedItemId is the single selection only, so single-product controls hide for a group.
+  const [selectedItemIds, setSelectedItemIds] = useState([])
+  const selectedItemId = selectedItemIds.length === 1 ? selectedItemIds[0] : null
+  const setSelectedItemId = useCallback((id) => setSelectedItemIds(id ? [id] : []), [])
   const [selectedElement, setSelectedElement] = useState(null) // { type: 'subfloor' | 'wall', id: string } | null
 
   // Post-login startup confirmation popup ("New Project" vs "Demo Rio Planner")
@@ -558,7 +562,92 @@ export default function App() {
       ...space,
       items: space.items.filter((i) => i.instanceId !== instanceId),
     }))
-    if (selectedItemId === instanceId) setSelectedItemId(null)
+    setSelectedItemIds((ids) => ids.filter((i) => i !== instanceId))
+  }
+
+  // ---- Multi-selection (group) operations; each one is a single undo step ----
+  const handleToggleSelectItem = (instanceId) => {
+    setSelectedItemIds((ids) =>
+      ids.includes(instanceId) ? ids.filter((i) => i !== instanceId) : [...ids, instanceId]
+    )
+    setSelectedElement(null)
+  }
+
+  const handleSelectItems = (ids) => {
+    const unique = [...new Set(ids)]
+    setSelectedItemIds(unique)
+    if (unique.length) setSelectedElement(null)
+  }
+
+  // moves: [{ id, x, z }]
+  const handleMoveItems = (moves) => {
+    const byId = new Map(moves.map((m) => [m.id, m]))
+    mutateActiveSpace((space) => ({
+      ...space,
+      items: space.items.map((item) => {
+        const m = byId.get(item.instanceId)
+        return m ? { ...item, x: m.x, z: m.z, y: getSurfaceElevationAt(m.x, m.z, space.subFloors) } : item
+      }),
+    }))
+  }
+
+  // Turns the products around the middle of their positions; each also turns itself, so the set keeps its shape.
+  // Same sense as an item's own rotation (three.js Y rotation).
+  const handleRotateItems = (ids, angle) => {
+    mutateActiveSpace((space) => {
+      const group = space.items.filter((i) => ids.includes(i.instanceId))
+      if (!group.length) return space
+      const xs = group.map((i) => i.x), zs = group.map((i) => i.z)
+      const cx = (Math.min(...xs) + Math.max(...xs)) / 2
+      const cz = (Math.min(...zs) + Math.max(...zs)) / 2
+      const c = Math.cos(angle), s = Math.sin(angle)
+      const r3 = (v) => Number(v.toFixed(3))
+      return {
+        ...space,
+        items: space.items.map((item) => {
+          if (!ids.includes(item.instanceId)) return item
+          const dx = item.x - cx, dz = item.z - cz
+          const x = r3(cx + dx * c + dz * s)
+          const z = r3(cz - dx * s + dz * c)
+          const turned = (item.rotation || 0) + angle
+          return {
+            ...item,
+            x,
+            z,
+            y: getSurfaceElevationAt(x, z, space.subFloors),
+            rotation: Number(Math.atan2(Math.sin(turned), Math.cos(turned)).toFixed(4)),
+          }
+        }),
+      }
+    })
+  }
+
+  // Copies placed to the right of the group, then selected.
+  const handleDuplicateItems = (ids) => {
+    const group = (activeSpace?.items || []).filter((i) => ids.includes(i.instanceId))
+    if (!group.length) return
+    const xs = group.map((i) => i.x)
+    const shift = Math.max(...xs) - Math.min(...xs) + 1.2
+    const copies = group.map((src) => {
+      const x = Number((src.x + shift).toFixed(2))
+      return {
+        ...src,
+        swatches: src.swatches ? { ...src.swatches } : null,
+        instanceId: uid('furn'),
+        x,
+        y: getSurfaceElevationAt(x, src.z, activeSpace.subFloors),
+      }
+    })
+    mutateActiveSpace((space) => ({ ...space, items: [...space.items, ...copies] }))
+    setSelectedItemIds(copies.map((c) => c.instanceId))
+  }
+
+  const handleDeleteItems = (ids) => {
+    mutateActiveSpace((space) => ({
+      ...space,
+      items: space.items.filter((i) => !ids.includes(i.instanceId)),
+    }))
+    setSelectedItemIds([])
   }
 
   // at: { x, z } in the space's meters, e.g. where a product was dropped on the floor; otherwise the center.
@@ -1014,9 +1103,18 @@ export default function App() {
     }
 
     const item = selectedItemId ? activeSpace?.items?.find((i) => i.instanceId === selectedItemId) : null
+    const groupIds = selectedItemIds.length > 1
+      ? selectedItemIds.filter((id) => activeSpace?.items?.some((i) => i.instanceId === id))
+      : []
+    const group = groupIds.length > 1 ? groupIds : null
 
     // Duplicate
     if (mod && key === 'd') {
+      if (group) {
+        e.preventDefault()
+        handleDuplicateItems(group)
+        return
+      }
       if (!item) return
       e.preventDefault()
       handleDuplicateItem(item.instanceId)
@@ -1027,7 +1125,10 @@ export default function App() {
     switch (e.key) {
       case 'Delete':
       case 'Backspace':
-        if (item) {
+        if (group) {
+          e.preventDefault()
+          handleDeleteItems(group)
+        } else if (item) {
           e.preventDefault()
           handleDeleteItem(item.instanceId)
         } else if (selectedElement?.type === 'subfloor') {
@@ -1039,7 +1140,7 @@ export default function App() {
         }
         return
       case 'Escape':
-        if (item || selectedElement) {
+        if (group || item || selectedElement) {
           handleSelectItem(null)
           handleSelectElement(null)
         }
@@ -1050,10 +1151,14 @@ export default function App() {
       case '<':
       case '.':
       case '>': {
-        if (!item) return
+        if (!item && !group) return
         e.preventDefault()
         // R turns 90° clockwise seen from above, < and > turn 45°, like 2d_floorplan.
         const step = key === 'r' ? -Math.PI / 2 : e.key === ',' || e.key === '<' ? Math.PI / 4 : -Math.PI / 4
+        if (group) {
+          handleRotateItems(group, step)
+          return
+        }
         const turned = (item.rotation || 0) + step
         const norm = Math.atan2(Math.sin(turned), Math.cos(turned))
         handleUpdateItemTransform(item.instanceId, { rotation: Number(norm.toFixed(4)) })
@@ -1069,6 +1174,21 @@ export default function App() {
         const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0
         const dz = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0
         const hw = activeSpace.width / 2, hd = activeSpace.depth / 2
+        if (group) {
+          e.preventDefault()
+          // The group moves together and stops where its first product would leave the space.
+          const members = activeSpace.items.filter((i) => group.includes(i.instanceId))
+          const xs = members.map((i) => i.x), zs = members.map((i) => i.z)
+          const mx = Math.max(-hw - Math.min(...xs), Math.min(hw - Math.max(...xs), dx))
+          const mz = Math.max(-hd - Math.min(...zs), Math.min(hd - Math.max(...zs), dz))
+          if (Math.abs(mx) < 1e-4 && Math.abs(mz) < 1e-4) return
+          handleMoveItems(members.map((i) => ({
+            id: i.instanceId,
+            x: Number((i.x + mx).toFixed(2)),
+            z: Number((i.z + mz).toFixed(2)),
+          })))
+          return
+        }
         if (!item) {
           const el = selectedElement?.type === 'subfloor'
             ? (activeSpace.subFloors || []).find((sf) => sf.id === selectedElement.id)
@@ -1190,8 +1310,15 @@ export default function App() {
           floorMaterials={mockData.floorMaterials}
           currency={authUser.currency}
           selectedItemId={selectedItemId}
+          selectedItemIds={selectedItemIds}
           selectedElement={selectedElement}
           onSelectItem={handleSelectItem}
+          onToggleSelectItem={handleToggleSelectItem}
+          onSelectItems={handleSelectItems}
+          onMoveItems={handleMoveItems}
+          onRotateItems={handleRotateItems}
+          onDuplicateItems={handleDuplicateItems}
+          onDeleteItems={handleDeleteItems}
           onSelectElement={handleSelectElement}
           onMoveItem={handleMoveItem}
           onRotateItem={handleUpdateItemTransform}

@@ -233,6 +233,7 @@ export function buildPlannerFilePayload({
       x: Number(item.x) || 0,
       y: Number(item.y) || 0,
       z: Number(item.z) || 0,
+      ...(Number(item.lift) > 0 ? { lift: Number(item.lift) } : {}),
       rotation: Number(item.rotation) || 0,
       color: item.color || product?.defaultColor || '#C8B8A2',
       swatches: resolvedSwatches ? { ...resolvedSwatches } : null,
@@ -296,6 +297,7 @@ export function parsePlannerFilePayload(rawJson) {
       x: Number.isFinite(Number(item.x)) ? Number(item.x) : 0,
       y: Number.isFinite(Number(item.y)) ? Number(item.y) : 0,
       z: Number.isFinite(Number(item.z)) ? Number(item.z) : 0,
+      ...(Number(item.lift) > 0 ? { lift: Number(item.lift) } : {}),
       rotation: Number.isFinite(Number(item.rotation))
         ? Number(item.rotation)
         : 0,
@@ -358,3 +360,7 @@ export function parsePlannerFilePayload(rawJson) {
     selectedSpaceId: rawJson.selectedSpaceId || null,
   }
 }
+
+// Throw pillows can be raised off the floor (item.lift, meters above the surface) to sit on sofas.
+export const isPillowProduct = (product) =>
+  Boolean(product) && (/pillow/i.test(product.name || '') || /^PIL-/i.test(product.sku || product.id || ''))

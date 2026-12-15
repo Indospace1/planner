@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { applyMetalReflections, applySwatchesToScene } from '../utils/materialUtils'
 import { optimizedGlbUrl } from '../services/glbProxy'
 import { useModelUrl } from '../services/modelLoader'
+import { scheduleBoundsTrees } from '../utils/raycastBvh'
 
 // Parts with this many triangles or more cast and receive no shadows (same limit as 2d_floorplan).
 const SHADOW_MAX_TRIS = 25000
@@ -196,6 +197,9 @@ function LoadedGlbModel({ url, item, product, isSelected, onRotateStart }) {
     return clone
   }, [gltf.scene])
 
+  // Index the model's triangles for fast picking (aiming dot, hover, clicks), once the browser is idle.
+  useEffect(() => scheduleBoundsTrees(gltf.scene), [gltf.scene])
+
   // Initialize default swatches & re-apply ApplyColor / ApplyTexture on swatch change
   useEffect(() => {
     applySwatchesToScene(
@@ -336,14 +340,15 @@ export default function GlbFurnitureMesh({
   return (
     <group
       ref={groupRef}
-      position={[item.x, Number(item.y) || 0, item.z]}
+      position={[item.x, (Number(item.y) || 0) + (Number(item.lift) || 0), item.z]}
       rotation={[0, item.rotation || 0, 0]}
       onClick={(e) => {
         if (isDrawMode) return
         // A drag that started on an unselected product turned the camera; don't select it on release.
         if (e.delta > 4) return
         e.stopPropagation()
-        onSelect(item.instanceId)
+        // Shift+click adds the product to the selection or takes it out (multi-select).
+        onSelect(item.instanceId, e.nativeEvent?.shiftKey)
         document.body.style.cursor = 'grab' // selected now, so the next press drags it
       }}
       onContextMenu={(e) => {
@@ -358,6 +363,8 @@ export default function GlbFurnitureMesh({
         // Click first, then drag: only a selected product moves. On an unselected one the press goes on to
         // the camera (a drag orbits), and the click that follows selects it.
         if (!isSelected) return
+        // Shift+press is a multi-select click, not a drag.
+        if (e.nativeEvent?.shiftKey) return
         e.stopPropagation()
         onDragStart(item.instanceId, e.nativeEvent)
       }}

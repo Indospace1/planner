@@ -20,6 +20,7 @@ import GlbFurnitureMesh from './GlbFurnitureMesh'
 import { PRODUCT_DRAG_TYPE } from './ProductLibrary'
 import SwatchPopup, { variantEntriesOf } from './SwatchPopup'
 import SelectedProductCard from './SelectedProductCard'
+import SelectedGroupCard from './SelectedGroupCard'
 import SelectedElementCard from './SelectedElementCard'
 import { cycleWallsView, WallsViewButton, WallsViewController } from './WallsView'
 import AiRenderModal from './AiRenderModal'
@@ -28,7 +29,8 @@ import InteriorControls, { DEFAULT_LENS, LENSES, STRAIGHT_LENSES } from './Inter
 import RedrawOnLoad from './RedrawOnLoad'
 import { DrawingOverlayControl, DrawingPlane, underlayFor, useDrawingOverlay } from './DrawingOverlay'
 import { getItemFinishSummary } from '../utils/materialUtils'
-import { computePolygonArea, getSurfaceElevationAt } from '../utils/spaceUtils'
+import { computePolygonArea, getSurfaceElevationAt, isPillowProduct } from '../utils/spaceUtils'
+import { ensureBoundsTrees } from '../utils/raycastBvh'
 import {
   findFloorMaterial,
   findWallMaterial,
@@ -78,6 +80,14 @@ function DropBridge({ dropRef, invalidateRef }) {
       return { left, right, top, bottom }
     }
     dropRef.current.camera = camera
+    // An object's origin (a product's floor centre) in client pixels, or null when it is behind the camera.
+    const origin = new THREE.Vector3()
+    dropRef.current.screenPoint = (obj) => {
+      obj.getWorldPosition(origin).project(camera)
+      if (origin.z > 1) return null
+      const r = gl.domElement.getBoundingClientRect()
+      return { x: r.left + ((origin.x + 1) / 2) * r.width, y: r.top + ((1 - origin.y) / 2) * r.height }
+    }
     // The middle of the canvas, in client pixels: the first-person aiming dot.
     dropRef.current.center = () => {
       const r = gl.domElement.getBoundingClientRect()
@@ -90,6 +100,7 @@ function DropBridge({ dropRef, invalidateRef }) {
       ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), camera)
       let best = null, bestD = Infinity
       for (const [key, obj] of groups) {
+        ensureBoundsTrees(obj) // in case the idle build has not run yet
         const h = ray.intersectObject(obj, true).find((x) => shown(x.object) && x.object.material?.visible !== false)
         if (h && h.distance < bestD) { best = key; bestD = h.distance }
       }
@@ -878,8 +889,15 @@ export default function SpaceCanvas3D({
   floorMaterials,
   currency,
   selectedItemId,
+  selectedItemIds = [],
   selectedElement,
   onSelectItem,
+  onToggleSelectItem,
+  onSelectItems,
+  onMoveItems,
+  onRotateItems,
+  onDuplicateItems,
+  onDeleteItems,
   onSelectElement,
   onMoveItem,
   onRotateItem,
@@ -908,6 +926,7 @@ export default function SpaceCanvas3D({
   const [aimItemId, setAimItemId] = useState(null) // the product under the dot
   const aimRef = useRef(null) // crosshair actions for InteriorControls: down, up, context, move
   const carryRef = useRef(null) // the product being carried with the dot
+  const aimRafRef = useRef(0) // pending once-per-frame aim update
   const [carrying, setCarrying] = useState(false)
   const [showGrid, setShowGrid] = useState(true)
   const [fitKey, setFitKey] = useState(0) // bumped by Shift+Z to re-frame the camera
@@ -997,6 +1016,17 @@ export default function SpaceCanvas3D({
   const [isDrawMenuOpen, setIsDrawMenuOpen] = useState(false)
   const drawMenuRef = useRef(null)
   const isDrawMode = Boolean(drawMode)
+  // Multi-selection: the selected ids that still exist in this space (undo can remove some).
+  const spaceItems = activeSpace?.items
+  const groupIds = useMemo(
+    () => selectedItemIds.filter((id) => (spaceItems || []).some((it) => it.instanceId === id)),
+    [selectedItemIds, spaceItems]
+  )
+  const isGroup = groupIds.length > 1
+  const groupSet = useMemo(() => new Set(groupIds), [groupIds])
+  // Shift+drag selection box (startMarquee), { x0, y0, x1, y1 } in client pixels. Declared here, above the
+  // early return for "no space", so the hook order never changes.
+  const [marquee, setMarquee] = useState(null)
 
   useEffect(() => {
     if (!isDrawMenuOpen) return
@@ -1388,10 +1418,125 @@ export default function SpaceCanvas3D({
   // products or off the floor keeps working), the product keeps the spot where it was grabbed instead of jumping
   // to its center, and it moves directly in the scene each frame. The position is saved once on release, as one
   // undo step, instead of updating the whole planner on every mouse move. Esc cancels the drag.
+  // Shift+drag on empty floor draws a selection box (like 2d_floorplan); products whose floor centre is inside it
+  // are added to the selection. The press never reaches the camera, so the view stays still.
+  const startMarquee = (ev) => {
+    freezeCamera()
+    const box = { x0: ev.clientX, y0: ev.clientY, x1: ev.clientX, y1: ev.clientY }
+    let dragged = false
+    const onMove = (e) => {
+      box.x1 = e.clientX
+      box.y1 = e.clientY
+      if (!dragged && Math.hypot(box.x1 - box.x0, box.y1 - box.y0) > 4) dragged = true
+      if (dragged) setMarquee({ ...box })
+    }
+    const finish = (commit) => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onCancel)
+      window.removeEventListener('keydown', onKey, true)
+      setMarquee(null)
+      releaseCamera()
+      if (!dragged || !commit) return
+      justDraggedRef.current = true
+      window.setTimeout(() => { justDraggedRef.current = false }, 0)
+      const l = Math.min(box.x0, box.x1), r = Math.max(box.x0, box.x1)
+      const t = Math.min(box.y0, box.y1), b = Math.max(box.y0, box.y1)
+      const hits = []
+      for (const [id, obj] of itemGroupsRef.current) {
+        const p = dropRef.current?.screenPoint?.(obj)
+        if (p && p.x >= l && p.x <= r && p.y >= t && p.y <= b) hits.push(id)
+      }
+      if (hits.length) onSelectItems([...selectedItemIds, ...hits])
+    }
+    const onUp = () => finish(true)
+    const onCancel = () => finish(false)
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      finish(false)
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onCancel)
+    window.addEventListener('keydown', onKey, true)
+  }
+
+  // Dragging any product of a multi-selection moves the whole group, like 2d_floorplan. Same pattern as a single
+  // drag: moved directly in the scene, saved once on release as one undo step, Esc puts the group back.
+  const startGroupDrag = (hit, ev) => {
+    freezeCamera()
+    const members = items
+      .filter((it) => groupIds.includes(it.instanceId))
+      .map((it) => ({ id: it.instanceId, x: it.x, z: it.z, y: (Number(it.y) || 0) + (Number(it.lift) || 0), lift: Number(it.lift) || 0 }))
+    const halfW = width / 2 - 0.35
+    const halfD = depth / 2 - 0.35
+    const xs = members.map((m) => m.x), zs = members.map((m) => m.z)
+    // How far the group may shift before its first product leaves the space.
+    const lim = { x0: -halfW - Math.min(...xs), x1: halfW - Math.max(...xs), z0: -halfD - Math.min(...zs), z1: halfD - Math.max(...zs) }
+    const d = { startX: ev.clientX, startY: ev.clientY, dx: 0, dz: 0, moved: false, raf: 0, last: null }
+    const place = () => {
+      d.raf = 0
+      const p = d.last && dropRef.current?.(d.last.clientX, d.last.clientY)
+      if (!p) return
+      d.dx = Math.max(lim.x0, Math.min(lim.x1, p.x - hit.x))
+      d.dz = Math.max(lim.z0, Math.min(lim.z1, p.z - hit.z))
+      for (const m of members) {
+        const x = m.x + d.dx, z = m.z + d.dz
+        itemGroupsRef.current.get(m.id)?.position.set(x, getSurfaceElevationAt(x, z, subFloors) + m.lift, z)
+      }
+      invalidateRef.current?.()
+    }
+    const onMove = (e) => {
+      if (!d.moved) {
+        if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < 3) return
+        d.moved = true
+        justDraggedRef.current = true
+      }
+      d.last = { clientX: e.clientX, clientY: e.clientY }
+      if (!d.raf) d.raf = requestAnimationFrame(place)
+    }
+    const finish = (commit) => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onCancel)
+      window.removeEventListener('keydown', onKey, true)
+      if (d.raf) { cancelAnimationFrame(d.raf); place() }
+      itemDragRef.current = null
+      if (d.moved && commit) {
+        onMoveItems(members.map((m) => ({ id: m.id, x: Number((m.x + d.dx).toFixed(3)), z: Number((m.z + d.dz).toFixed(3)) })))
+      } else if (d.moved) {
+        for (const m of members) itemGroupsRef.current.get(m.id)?.position.set(m.x, m.y, m.z)
+        invalidateRef.current?.()
+      }
+      setDraggingId(null)
+      releaseCamera()
+      document.body.style.cursor = 'auto'
+      window.setTimeout(() => { justDraggedRef.current = false }, 0)
+    }
+    const onUp = () => finish(true)
+    const onCancel = () => finish(false)
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      e.preventDefault()
+      finish(false)
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onCancel)
+    window.addEventListener('keydown', onKey, true)
+    itemDragRef.current = { cancel: onCancel }
+    setDraggingId(members[0]?.id || null)
+    document.body.style.cursor = 'grabbing'
+  }
+
   const startItemDrag = (id, ev) => {
     const item = items.find((it) => it.instanceId === id)
     const hit = ev && dropRef.current?.(ev.clientX, ev.clientY)
     if (!item || !hit) return
+    // A click without moving still ends up selecting just this product (the click handler runs after release).
+    if (isGroup && groupIds.includes(id) && onMoveItems) return startGroupDrag(hit, ev)
     freezeCamera()
     if (selectedItemId !== id) onSelectItem(id)
     const halfW = width / 2 - 0.35
@@ -1402,7 +1547,8 @@ export default function SpaceCanvas3D({
       dz: item.z - hit.z,
       startX: ev.clientX,
       startY: ev.clientY,
-      orig: { x: item.x, y: Number(item.y) || 0, z: item.z },
+      orig: { x: item.x, y: (Number(item.y) || 0) + (Number(item.lift) || 0), z: item.z },
+        lift: Number(item.lift) || 0,
       x: item.x,
       z: item.z,
       moved: false,
@@ -1416,7 +1562,7 @@ export default function SpaceCanvas3D({
       if (!p || !obj) return
       d.x = Math.max(-halfW, Math.min(halfW, p.x + d.dx))
       d.z = Math.max(-halfD, Math.min(halfD, p.z + d.dz))
-      obj.position.set(d.x, getSurfaceElevationAt(d.x, d.z, subFloors), d.z)
+      obj.position.set(d.x, getSurfaceElevationAt(d.x, d.z, subFloors) + d.lift, d.z)
       invalidateRef.current?.()
     }
     const onMove = (e) => {
@@ -1877,7 +2023,8 @@ export default function SpaceCanvas3D({
         id,
         dx: item.x - hit.x,
         dz: item.z - hit.z,
-        orig: { x: item.x, y: Number(item.y) || 0, z: item.z },
+        orig: { x: item.x, y: (Number(item.y) || 0) + (Number(item.lift) || 0), z: item.z },
+        lift: Number(item.lift) || 0,
         x: item.x,
         z: item.z,
         moved: false,
@@ -1897,7 +2044,15 @@ export default function SpaceCanvas3D({
       document.exitPointerLock()
       setSwatchMenu({ instanceId: id, x: c.clientX - (r?.left || 0) + 12, y: c.clientY - (r?.top || 0) + 12 })
     },
+    // Mouse moves can arrive several times per frame; aim at most once per frame.
     move: () => {
+      if (aimRafRef.current) return
+      aimRafRef.current = requestAnimationFrame(() => {
+        aimRafRef.current = 0
+        aimRef.current?.moveNow()
+      })
+    },
+    moveNow: () => {
       const d = carryRef.current
       if (!d) {
         const id = aimPick()
@@ -1912,7 +2067,7 @@ export default function SpaceCanvas3D({
       d.x = Math.max(-halfW, Math.min(halfW, p.x + d.dx))
       d.z = Math.max(-halfD, Math.min(halfD, p.z + d.dz))
       d.moved = true
-      obj.position.set(d.x, getSurfaceElevationAt(d.x, d.z, subFloors), d.z)
+      obj.position.set(d.x, getSurfaceElevationAt(d.x, d.z, subFloors) + d.lift, d.z)
       invalidateRef.current?.()
     },
   }
@@ -1975,6 +2130,15 @@ export default function SpaceCanvas3D({
       onPointerDownCapture={(e) => {
         hideFinishHint()
         rightDownPosRef.current = e.button === 2 ? { x: e.clientX, y: e.clientY } : null
+        // Shift+drag on the canvas, not over a product: selection box (Shift+click on a product toggles it instead).
+        if (
+          e.button === 0 && e.shiftKey && onSelectItems && !isDrawMode && !isWalkthrough &&
+          e.target.tagName === 'CANVAS' && dropRef.current &&
+          !dropRef.current.pick(e.clientX, e.clientY, itemGroupsRef.current)
+        ) {
+          e.stopPropagation()
+          startMarquee(e.nativeEvent)
+        }
       }}
       onContextMenuCapture={hideFinishHint}
       // The browser menu never opens over the plan; right-click cancels drawing, or opens the finish pop-up on a product.
@@ -2390,7 +2554,7 @@ export default function SpaceCanvas3D({
         </div>
       ) : (
         <div className="pointer-events-none absolute bottom-4 left-4 z-10 flex items-center gap-2 rounded-lg bg-white/85 dark:bg-slate-900/75 backdrop-blur px-3 py-1.5 text-[11px] text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800 shadow-xs">
-          <span>Click a product, sub-floor or wall to select it</span>
+          <span>Click a product, sub-floor or wall to select it · Shift+click or Shift+drag to select several</span>
           <span>·</span>
           <span>Drag a product to move it</span>
           <span>·</span>
@@ -2414,6 +2578,35 @@ export default function SpaceCanvas3D({
         className="pointer-events-none absolute z-30 rounded-md bg-slate-900/90 dark:bg-white/95 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-white dark:text-slate-900 shadow-md"
       />
 
+      {marquee && (() => {
+        const r = rootRef.current?.getBoundingClientRect()
+        if (!r) return null
+        return (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute z-20 rounded-sm border-[1.5px] border-dashed border-emerald-500 bg-emerald-500/10"
+            style={{
+              left: Math.min(marquee.x0, marquee.x1) - r.left,
+              top: Math.min(marquee.y0, marquee.y1) - r.top,
+              width: Math.abs(marquee.x1 - marquee.x0),
+              height: Math.abs(marquee.y1 - marquee.y0),
+            }}
+          />
+        )
+      })()}
+
+      {/* Multi-selection: group card in place of the single product card */}
+      {isGroup && !isDrawMode && !isWalkthrough && (
+        <SelectedGroupCard
+          items={items.filter((i) => groupSet.has(i.instanceId))}
+          productsMap={productsMap}
+          onRotate={(angle) => onRotateItems?.(groupIds, angle)}
+          onDuplicate={() => onDuplicateItems?.(groupIds)}
+          onDelete={() => { setSwatchMenu(null); onDeleteItems?.(groupIds) }}
+          onClose={() => { setSwatchMenu(null); onSelectItem(null) }}
+        />
+      )}
+
       {/* Selected product and its current finishes (top-right below Add Product, fades in/out with the selection) */}
       {(() => {
         const sel = selectedItemId ? items.find((i) => i.instanceId === selectedItemId) : null
@@ -2432,6 +2625,9 @@ export default function SpaceCanvas3D({
                 : { instanceId: id, x: rect.left - ox, y: rect.bottom - oy + 8, placement: 'cursor', fromCard: true })
             } : undefined}
             configuring={Boolean(sel && swatchMenu?.instanceId === sel.instanceId)}
+            onLift={onRotateItem && isPillowProduct(sel && productsMap[sel.productId])
+              ? (id, lift) => onRotateItem(id, { lift: Number(lift.toFixed(3)) })
+              : undefined}
             onDuplicate={onDuplicateItem}
             onDelete={onDeleteItem ? (id) => { setSwatchMenu(null); onDeleteItem(id) } : undefined}
             onClose={() => { setSwatchMenu(null); onSelectItem(null) }}
@@ -2469,7 +2665,10 @@ export default function SpaceCanvas3D({
         frameloop="demand"
         dpr={[1, 1.75]}
         camera={{ fov: 42, near: 0.2, far: 1200, position: [14, 14, 16] }}
-        onPointerMissed={() => {
+        onPointerMissed={(e) => {
+          // Shift keeps the selection (Shift+click adds; Shift+drag draws a selection box); so does the click
+          // that ends a drag.
+          if (e?.shiftKey || justDraggedRef.current) return
           if (!isDrawMode) {
             onSelectItem(null)
             if (onSelectElement) onSelectElement(null)
@@ -2672,11 +2871,12 @@ export default function SpaceCanvas3D({
                 key={item.instanceId}
                 item={item}
                 product={product}
-                isSelected={selectedItemId === item.instanceId}
+                isSelected={selectedItemId === item.instanceId || groupSet.has(item.instanceId)}
                 isDrawMode={isDrawMode}
-                onSelect={onSelectItem}
+                onSelect={(id, shift) => (shift && onToggleSelectItem ? onToggleSelectItem(id) : onSelectItem(id))}
                 onDragStart={startItemDrag}
-                onRotateStart={onRotateItem ? startItemRotate : undefined}
+                // A product in a group shows a plain ring: turning works on the whole group (card, R, < >).
+                onRotateStart={onRotateItem && !isGroup ? startItemRotate : undefined}
                 onHover={handleItemHover}
                 registerGroup={registerGroup}
                 onContextMenu={

@@ -213,6 +213,42 @@ export async function fetchProductsByCategory(
 }
 
 /**
+ * Searches the whole catalog. The API has no global search (no slug returns the category tree),
+ * so this queries every top-level group in parallel and merges the results, de-duplicated by SKU.
+ * Each item gets `categorySlug` set to the group it came from.
+ */
+export async function searchProductsAllGroups(
+  groupSlugs,
+  { page = 1, limit = 10, search = '' } = {}
+) {
+  const results = await Promise.allSettled(
+    groupSlugs.map((slug) => fetchProductsByCategory(slug, { page, limit, search }))
+  )
+  const ok = results.filter((r) => r.status === 'fulfilled').map((r) => r.value)
+  if (!ok.length) {
+    throw results.find((r) => r.status === 'rejected')?.reason || new Error('Search failed')
+  }
+
+  const seen = new Set()
+  const items = []
+  let maxPage = 1
+  let recordCount = 0
+  ok.forEach((res) => {
+    recordCount += res.recordCount || 0
+    maxPage = Math.max(maxPage, res.maxPage || 1)
+    // A group past its last page can echo earlier results; skip it.
+    if (page > (res.maxPage || 1)) return
+    res.items.forEach((item) => {
+      if (seen.has(item.sku)) return
+      seen.add(item.sku)
+      items.push(item)
+    })
+  })
+
+  return { items, pageNow: page, maxPage, minPage: 1, recordCount }
+}
+
+/**
  * Fetches full 3D configurator product details & authenticated pricing by SKU:
  * GET https://gopro.indospacegroup.com/api/v-space/products_3d_configurator/<sku>/
  */

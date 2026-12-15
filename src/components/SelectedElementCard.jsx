@@ -13,6 +13,60 @@ function getWallLength(wall) {
   return total
 }
 
+// Number input that keeps a free-typed draft: live-commits only in-range values,
+// clamps on blur/Enter, reverts on Escape. Avoids snapping while the user types.
+export function DraftNumberInput({ value, min, max, step, onCommit, className }) {
+  const [draft, setDraft] = useState(String(value))
+  const [focused, setFocused] = useState(false)
+
+  useEffect(() => {
+    if (!focused) setDraft(String(value))
+  }, [value, focused])
+
+  const parse = (s) => {
+    const n = parseFloat(String(s).replace(',', '.'))
+    return Number.isFinite(n) ? n : null
+  }
+
+  const finish = () => {
+    const n = parse(draft)
+    const next = n === null ? value : Math.max(min, Math.min(max, n))
+    if (next !== value) onCommit(next)
+    setDraft(String(next))
+  }
+
+  return (
+    <input
+      type="number"
+      inputMode="decimal"
+      min={min}
+      max={max}
+      step={step}
+      value={draft}
+      onFocus={() => setFocused(true)}
+      onChange={(e) => {
+        setDraft(e.target.value)
+        const n = parse(e.target.value)
+        if (n !== null && n >= min && n <= max && n !== value) onCommit(n)
+      }}
+      onBlur={() => {
+        finish()
+        setFocused(false)
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          finish()
+          e.currentTarget.blur()
+        } else if (e.key === 'Escape') {
+          setDraft(String(value))
+          e.currentTarget.blur()
+        }
+      }}
+      className={className}
+    />
+  )
+}
+
 // Floating card in the top-right corner of the canvas (below Add Product) for the selected drawn Wall or Sub-Floor,
 // mirroring SelectedProductCard's position and fade/slide transition.
 export default function SelectedElementCard({
@@ -107,16 +161,13 @@ export default function SelectedElementCard({
           <span className="text-[10px] font-semibold text-amber-900/80 dark:text-amber-300/90">
             Elevation (cm)
           </span>
-          <input
-            type="number"
-            min="2"
-            max="60"
-            step="2"
+          <DraftNumberInput
+            key={subFloor.id}
+            min={2}
+            max={60}
+            step={1}
             value={Math.round((subFloor.elevation ?? 0.06) * 100)}
-            onChange={(e) => {
-              const cm = Math.max(2, Math.min(60, Number(e.target.value) || 6))
-              onUpdateSubFloor?.(subFloor.id, { elevation: cm / 100 })
-            }}
+            onCommit={(cm) => onUpdateSubFloor?.(subFloor.id, { elevation: cm / 100 })}
             className="w-20 rounded-md border border-amber-300/80 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[11px] font-semibold text-slate-900 dark:text-slate-100 focus:border-amber-500 focus:outline-none"
           />
         </div>
@@ -128,16 +179,13 @@ export default function SelectedElementCard({
             <span className="text-[10px] font-semibold text-amber-900/80 dark:text-amber-300/90">
               Height (m)
             </span>
-            <input
-              type="number"
-              min="0.5"
-              max="8"
-              step="0.1"
+            <DraftNumberInput
+              key={`h-${wall.id}`}
+              min={0.5}
+              max={8}
+              step={0.1}
               value={wall.height ?? 3.0}
-              onChange={(e) => {
-                const h = Math.max(0.5, Math.min(8, Number(e.target.value) || 3))
-                onUpdateWall?.(wall.id, { height: h })
-              }}
+              onCommit={(h) => onUpdateWall?.(wall.id, { height: h })}
               className="mt-1 w-full rounded-md border border-amber-300/80 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[11px] font-semibold text-slate-900 dark:text-slate-100 focus:border-amber-500 focus:outline-none"
             />
           </label>
@@ -145,16 +193,13 @@ export default function SelectedElementCard({
             <span className="text-[10px] font-semibold text-amber-900/80 dark:text-amber-300/90">
               Thickness (cm)
             </span>
-            <input
-              type="number"
-              min="4"
-              max="80"
-              step="2"
+            <DraftNumberInput
+              key={`t-${wall.id}`}
+              min={4}
+              max={80}
+              step={1}
               value={Math.round((wall.thickness ?? 0.16) * 100)}
-              onChange={(e) => {
-                const cm = Math.max(4, Math.min(80, Number(e.target.value) || 16))
-                onUpdateWall?.(wall.id, { thickness: cm / 100 })
-              }}
+              onCommit={(cm) => onUpdateWall?.(wall.id, { thickness: cm / 100 })}
               className="mt-1 w-full rounded-md border border-amber-300/80 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[11px] font-semibold text-slate-900 dark:text-slate-100 focus:border-amber-500 focus:outline-none"
             />
           </label>

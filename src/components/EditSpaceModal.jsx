@@ -105,6 +105,7 @@ export default function EditSpaceModal({
                     type="number"
                     min="3"
                     max="300"
+                    step="any"
                     value={width}
                     onChange={(e) => setWidth(e.target.value)}
                     className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-2.5 py-2 text-xs text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none"
@@ -118,6 +119,7 @@ export default function EditSpaceModal({
                     type="number"
                     min="3"
                     max="300"
+                    step="any"
                     value={depth}
                     onChange={(e) => setDepth(e.target.value)}
                     className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-2.5 py-2 text-xs text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none"
