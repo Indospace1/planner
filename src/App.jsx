@@ -22,6 +22,7 @@ import {
 } from './services/authService'
 import { getDefaultSwatchesForProduct } from './utils/materialUtils'
 import { track } from './services/analytics'
+import { loadPlannerFromBucket, savePlannerToBucket } from './services/plannerCloudService'
 import AuthModal from './components/AuthModal'
 import StartupModal from './components/StartupModal'
 import TopBar from './components/TopBar'
@@ -126,6 +127,7 @@ export default function App() {
         setAuthToken(token)
         setAuthUser(userProfile)
         setAuthError(null)
+        await tryAutoLoadCloudPlanner(token, () => cancelled)
       } catch (err) {
         if (cancelled) return
         clearStoredAuthToken()
@@ -156,8 +158,11 @@ export default function App() {
       setStoredAuthToken(token)
       setAuthToken(token)
       setAuthUser(userProfile)
-      setShowStartupModal(true)
       setDemoPlannerError(null)
+      const loadedFromCloud = await tryAutoLoadCloudPlanner(token)
+      if (!loadedFromCloud) {
+        setShowStartupModal(true)
+      }
     } catch (err) {
       setAuthError(err.message || 'Invalid username or password.')
     } finally {
@@ -295,16 +300,18 @@ export default function App() {
     }
   }, [authToken])
 
-  const handleSavePlanner = () => {
-    try {
-      const payload = buildPlannerFilePayload({
-        projects,
-        selectedProjectId,
-        selectedSpaceId,
-        productsMap,
-        floorMaterials: mockData.floorMaterials,
-      })
+  const buildCurrentPlannerPayload = () =>
+    buildPlannerFilePayload({
+      projects,
+      selectedProjectId,
+      selectedSpaceId,
+      productsMap,
+      floorMaterials: mockData.floorMaterials,
+    })
 
+  const handleDownloadPlanner = () => {
+    try {
+      const payload = buildCurrentPlannerPayload()
       const activeProj =
         projects.find((p) => p.id === selectedProjectId) || projects[0]
       const slug = (activeProj?.name || 'planner')
@@ -324,14 +331,31 @@ export default function App() {
       a.click()
       URL.revokeObjectURL(url)
 
-      showPlannerStatus('success', `Saved ${filename}`)
+      showPlannerStatus('success', `Downloaded ${filename}`)
     } catch (err) {
       console.error(err)
-      showPlannerStatus('error', "The project couldn't be saved. Try again, or check that your browser allows downloads.")
+      showPlannerStatus('error', "The project couldn't be downloaded. Try again, or check that your browser allows downloads.")
     }
   }
 
-  const applyLoadedPlannerPayload = (rawJson, sourceName) => {
+  const handleSavePlanner = async () => {
+    try {
+      const payload = buildCurrentPlannerPayload()
+
+      if (authToken) {
+        const { fileName: cloudFile } = await savePlannerToBucket(authToken, payload)
+        showPlannerStatus('success', `Saved to cloud (${cloudFile})`)
+        return
+      }
+
+      handleDownloadPlanner()
+    } catch (err) {
+      console.error('[planner-cloud] save failed:', err)
+      showPlannerStatus('error', `Cloud save failed: ${err.message}`)
+    }
+  }
+
+  const applyLoadedPlannerPayload = (rawJson, sourceName, tokenOverride = null) => {
     const parsed = parsePlannerFilePayload(rawJson)
 
     const nextProject =
@@ -360,9 +384,23 @@ export default function App() {
       } from ${sourceName}`
     )
 
-    if (authToken) {
+    if (tokenOverride || authToken) {
       hydrateSkusForProjects(parsed.projects)
     }
+  }
+
+  const tryAutoLoadCloudPlanner = async (token, isCancelled = () => false) => {
+    try {
+      const result = await loadPlannerFromBucket(token)
+      if (isCancelled()) return false
+      if (result.found && result.data) {
+        applyLoadedPlannerPayload(result.data, result.fileName, token)
+        return true
+      }
+    } catch (err) {
+      console.warn('[planner-cloud] auto-load skipped:', err?.message || err)
+    }
+    return false
   }
 
   const handleLoadPlannerFile = async (file) => {
@@ -1269,6 +1307,7 @@ export default function App() {
         onOpenFulfillment={() => setIsFulfillmentOpen(true)}
         fulfillmentSummary={fulfillmentSummary}
         onSavePlanner={handleSavePlanner}
+        onDownloadPlanner={handleDownloadPlanner}
         onLoadPlannerFile={handleLoadPlannerFile}
         plannerFileStatus={plannerFileStatus}
         onLogout={handleLogout}

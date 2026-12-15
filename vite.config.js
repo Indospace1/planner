@@ -5,6 +5,7 @@ import { glbProxyMiddleware } from './server/glb-proxy.js'
 import { eventsMiddleware } from './server/events.js'
 import { analyzeMiddleware } from './server/analyze.js'
 import { renderMiddleware } from './server/render.js'
+import { plannerStorageMiddleware } from './server/planner-storage.js'
 import { requireUser } from './server/require-user.js'
 import { resolveAiConfig } from './config/ai.js'
 
@@ -20,6 +21,7 @@ export default defineConfig(({ mode }) => {
   const mount = (app) => {
     app.use(glbProxyMiddleware(process.cwd(), env))
     app.use(eventsMiddleware(process.cwd()))
+    app.use(plannerStorageMiddleware(env))
     // The Gemini routes spend the API key, so they need a signed-in planner user (server/require-user.js).
     app.use(requireUser(['/api/analyze'], analyzeMiddleware(ai), ai))
     app.use(requireUser(['/api/render'], renderMiddleware(ai), ai))

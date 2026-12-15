@@ -60,7 +60,7 @@ export const AI_DEFAULTS = {
   // The AI routes spend the API key, so they need a signed-in planner user.
   auth: {
     required: true,
-    verifyUrl: 'https://gopro.indospacegroup.com/api/v-space/myuser',
+    verifyUrl: '  ',
     cacheMs: 10 * 60 * 1000,       // how long a checked sign-in is trusted
   },
 }

@@ -10,6 +10,7 @@ import { glbProxyMiddleware } from './glb-proxy.js'
 import { eventsMiddleware } from './events.js'
 import { analyzeMiddleware } from './analyze.js'
 import { renderMiddleware } from './render.js'
+import { plannerStorageMiddleware } from './planner-storage.js'
 import { requireUser } from './require-user.js'
 import { resolveAiConfig } from '../config/ai.js'
 
@@ -79,6 +80,7 @@ function serveStatic(req, res) {
 const chain = [
   glbProxyMiddleware(root, env),
   eventsMiddleware(root),
+  plannerStorageMiddleware(env),
   requireUser(['/api/analyze'], analyzeMiddleware(ai), ai),
   requireUser(['/api/render'], renderMiddleware(ai), ai),
 ]
