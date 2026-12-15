@@ -139,8 +139,14 @@ export function plannerStorageMiddleware(env = {}) {
         res.setHeader('Cache-Control', 'no-store, max-age=0')
         return res.end(contents)
       } catch (err) {
+        if (err?.code === 404) {
+          return sendJson(res, 404, { error: `${fileName} not found in bucket ${bucketName}` })
+        }
         console.error('[planner-storage] download failed:', err)
-        return sendJson(res, 502, { error: 'Failed to load planner from Google Cloud Storage.' })
+        return sendJson(res, 502, {
+          error: 'Failed to load planner from Google Cloud Storage.',
+          detail: err?.message || String(err),
+        })
       }
     }
 
@@ -164,7 +170,10 @@ export function plannerStorageMiddleware(env = {}) {
           return sendJson(res, 400, { error: 'Invalid JSON payload.' })
         }
         console.error('[planner-storage] upload failed:', err)
-        return sendJson(res, 502, { error: 'Failed to save planner to Google Cloud Storage.' })
+        return sendJson(res, 502, {
+          error: 'Failed to save planner to Google Cloud Storage.',
+          detail: err?.message || String(err),
+        })
       }
     }
 

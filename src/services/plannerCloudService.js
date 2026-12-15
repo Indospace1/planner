@@ -43,7 +43,9 @@ export async function loadPlannerFromBucket(token) {
     return { found: false, fileName }
   }
   if (!res.ok) {
-    throw new Error(`Failed to load ${fileName} (${res.status}).`)
+    const errJson = await res.json().catch(() => null)
+    const detail = errJson?.detail || errJson?.error
+    throw new Error(detail ? `Failed to load ${fileName} (${res.status}): ${detail}` : `Failed to load ${fileName} (${res.status}).`)
   }
 
   const data = await res.json()
