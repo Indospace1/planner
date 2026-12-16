@@ -1,16 +1,62 @@
 import React, { useEffect, useState } from 'react'
 import { BrickWall, Layers, Trash2, X } from 'lucide-react'
 import { computePolygonArea } from '../utils/spaceUtils'
+import {
+  feetToMeters,
+  formatArea,
+  formatLengthWithUnit,
+  inchesToMeters,
+  isImperial,
+  metersToFeet,
+  metersToInches,
+  useDimensionPrefs,
+} from '../utils/units'
 
 const FADE_MS = 200
 
-function getWallLength(wall) {
+function getWallSegments(wall) {
   const pts = wall?.points || []
-  let total = 0
+  const segs = []
   for (let i = 0; i < pts.length - 1; i++) {
-    total += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1])
+    const len = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1])
+    if (len >= 0.005) segs.push(len)
   }
-  return total
+  return segs
+}
+
+// A floor's points form a closed polygon: include the edge from the last point back to the first.
+function getFloorSegments(subFloor) {
+  const pts = subFloor?.points || []
+  if (pts.length < 2) return []
+  return getWallSegments({ points: [...pts, pts[0]] })
+}
+
+// Total length plus, when there is more than one, each side's length.
+function LengthSection({ label, segs, unit }) {
+  if (!segs.length) return null
+  const total = segs.reduce((s, l) => s + l, 0)
+  return (
+    <div className="pt-2 border-t border-amber-200/70 dark:border-amber-500/20">
+      <div className="flex items-baseline justify-between">
+        <span className="text-[10px] font-semibold text-amber-900/80 dark:text-amber-300/90">{label}</span>
+        <span className="text-[11px] font-bold text-slate-900 dark:text-slate-100">{formatLengthWithUnit(total, unit)}</span>
+      </div>
+      {segs.length > 1 && (
+        <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1 max-h-28 overflow-y-auto">
+          {segs.map((len, i) => (
+            <div key={i} className="flex items-baseline justify-between text-[10px]">
+              <span className="text-amber-800/70 dark:text-amber-300/70">Side {i + 1}</span>
+              <span className="font-semibold tabular-nums text-slate-700 dark:text-slate-200">{formatLengthWithUnit(len, unit)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function getWallLength(wall) {
+  return getWallSegments(wall).reduce((s, l) => s + l, 0)
 }
 
 // Number input that keeps a free-typed draft: live-commits only in-range values,
@@ -96,6 +142,10 @@ export default function SelectedElementCard({
     return () => clearTimeout(t)
   }, [open, selectedSubFloor, selectedWall])
 
+  const { unit } = useDimensionPrefs()
+  const imperial = isImperial(unit)
+  const r = (v, d) => Number(v.toFixed(d))
+
   if (!shown) return null
   const { subFloor, wall } = shown
   const isSubFloor = Boolean(subFloor)
@@ -127,8 +177,8 @@ export default function SelectedElementCard({
             </div>
             <div className="mt-0.5 text-[10px] leading-snug text-amber-800/80 dark:text-amber-300/80">
               {isSubFloor
-                ? `${Math.round(computePolygonArea(subFloor.points))} m² · Drag to move · Pick a Floor material on the right`
-                : `${getWallLength(wall).toFixed(1)}m length · Drag to move · Pick a Wall material on the right`}
+                ? `${formatArea(computePolygonArea(subFloor.points), unit)} · Drag to move · Pick a Floor material on the right`
+                : `${formatLengthWithUnit(getWallLength(wall), unit)} length · Drag to move · Pick a Wall material on the right`}
             </div>
           </div>
         </div>
@@ -159,15 +209,15 @@ export default function SelectedElementCard({
       {isSubFloor && (
         <div className="flex items-center justify-between gap-2 pt-2 border-t border-amber-200/70 dark:border-amber-500/20">
           <span className="text-[10px] font-semibold text-amber-900/80 dark:text-amber-300/90">
-            Elevation (cm)
+            Elevation ({imperial ? 'in' : 'cm'})
           </span>
           <DraftNumberInput
-            key={subFloor.id}
-            min={2}
-            max={60}
-            step={1}
-            value={Math.round((subFloor.elevation ?? 0.06) * 100)}
-            onCommit={(cm) => onUpdateSubFloor?.(subFloor.id, { elevation: cm / 100 })}
+            key={`${subFloor.id}-${imperial}`}
+            min={imperial ? 0.75 : 2}
+            max={imperial ? 23.5 : 60}
+            step={imperial ? 0.25 : 1}
+            value={imperial ? r(metersToInches(subFloor.elevation ?? 0.06), 2) : Math.round((subFloor.elevation ?? 0.06) * 100)}
+            onCommit={(v) => onUpdateSubFloor?.(subFloor.id, { elevation: imperial ? r(inchesToMeters(v), 4) : v / 100 })}
             className="w-20 rounded-md border border-amber-300/80 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[11px] font-semibold text-slate-900 dark:text-slate-100 focus:border-amber-500 focus:outline-none"
           />
         </div>
@@ -177,34 +227,37 @@ export default function SelectedElementCard({
         <div className="grid grid-cols-2 gap-2 pt-0 border-t border-amber-200/70 dark:border-amber-500/20">
           <label className="block">
             <span className="text-[10px] font-semibold text-amber-900/80 dark:text-amber-300/90">
-              Height (m)
+              Height ({imperial ? 'ft' : 'm'})
             </span>
             <DraftNumberInput
-              key={`h-${wall.id}`}
-              min={0.5}
-              max={8}
-              step={0.1}
-              value={wall.height ?? 3.0}
-              onCommit={(h) => onUpdateWall?.(wall.id, { height: h })}
+              key={`h-${wall.id}-${imperial}`}
+              min={imperial ? 1.7 : 0.5}
+              max={imperial ? 26.2 : 8}
+              step={imperial ? 0.25 : 0.1}
+              value={imperial ? r(metersToFeet(wall.height ?? 3.0), 2) : wall.height ?? 3.0}
+              onCommit={(h) => onUpdateWall?.(wall.id, { height: imperial ? r(feetToMeters(h), 4) : h })}
               className="mt-1 w-full rounded-md border border-amber-300/80 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[11px] font-semibold text-slate-900 dark:text-slate-100 focus:border-amber-500 focus:outline-none"
             />
           </label>
           <label className="block">
             <span className="text-[10px] font-semibold text-amber-900/80 dark:text-amber-300/90">
-              Thickness (cm)
+              Thickness ({imperial ? 'in' : 'cm'})
             </span>
             <DraftNumberInput
-              key={`t-${wall.id}`}
-              min={4}
-              max={80}
-              step={1}
-              value={Math.round((wall.thickness ?? 0.16) * 100)}
-              onCommit={(cm) => onUpdateWall?.(wall.id, { thickness: cm / 100 })}
+              key={`t-${wall.id}-${imperial}`}
+              min={imperial ? 1.5 : 4}
+              max={imperial ? 31.5 : 80}
+              step={imperial ? 0.25 : 1}
+              value={imperial ? r(metersToInches(wall.thickness ?? 0.16), 2) : Math.round((wall.thickness ?? 0.16) * 100)}
+              onCommit={(v) => onUpdateWall?.(wall.id, { thickness: imperial ? r(inchesToMeters(v), 4) : v / 100 })}
               className="mt-1 w-full rounded-md border border-amber-300/80 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[11px] font-semibold text-slate-900 dark:text-slate-100 focus:border-amber-500 focus:outline-none"
             />
           </label>
         </div>
       )}
+
+      {!isSubFloor && wall && <LengthSection label="Length" segs={getWallSegments(wall)} unit={unit} />}
+      {isSubFloor && <LengthSection label="Perimeter" segs={getFloorSegments(subFloor)} unit={unit} />}
     </div>
   )
 }

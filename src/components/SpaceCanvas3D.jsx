@@ -37,6 +37,8 @@ import {
   getSurfaceTexture,
 } from '../utils/surfaceMaterials'
 import { openingCutout } from '../utils/zoneShell'
+import { ChainDimensions, DIM_COLOR, DimensionsMenu, OverallDimensions, dimensionScale } from './Dimensions'
+import { formatArea, formatLength, useDimensionPrefs } from '../utils/units'
 import { disposeGroup, openingFittings, wallBodyGeometry, wallJoints } from '../utils/wallMesh'
 
 // Camera buttons. In a top-down 2D plan the left button (or one finger) pans; in 3D it orbits, as usual.
@@ -230,27 +232,6 @@ function FloorSlab({ width, depth, floorMaterial, floorPolygon }) {
       {/* Subtle architectural floor perimeter */}
       <Line points={borderPoints} color="#d97706" lineWidth={1.6} transparent opacity={0.8} />
 
-      {/* Architectural dimension markers */}
-      <Html
-        position={[0, 0.05, depth / 2 + 0.9]}
-        center
-        distanceFactor={Math.max(width, depth) * 1.4}
-        zIndexRange={[5, 0]}
-      >
-        <div className="pointer-events-none select-none rounded bg-white/95 dark:bg-slate-900/85 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-500/30 whitespace-nowrap shadow">
-          {width}m
-        </div>
-      </Html>
-      <Html
-        position={[width / 2 + 0.9, 0.05, 0]}
-        center
-        distanceFactor={Math.max(width, depth) * 1.4}
-        zIndexRange={[5, 0]}
-      >
-        <div className="pointer-events-none select-none rounded bg-white/95 dark:bg-slate-900/85 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-500/30 whitespace-nowrap shadow">
-          {depth}m
-        </div>
-      </Html>
     </group>
   )
 }
@@ -740,6 +721,27 @@ function PointHandle({ position, color, radius = 6, filled = false, ring = false
   )
 }
 
+// A segment's length in meters, drawn at its midpoint at a constant screen size.
+// live: the segment that follows the cursor, in bold blue like a ruler readout.
+function SegmentLengthLabel({ a, b, live = false, unit, angle = null }) {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1])
+  if (len < 0.05) return null
+  return (
+    <Html position={[(a[0] + b[0]) / 2, 0.1, (a[1] + b[1]) / 2]} center zIndexRange={[6, 0]}>
+      <div
+        className={
+          live
+            ? 'pointer-events-none select-none whitespace-nowrap rounded bg-white/90 dark:bg-slate-900/90 px-1.5 py-0.5 text-[12px] font-bold text-blue-600 dark:text-sky-300 shadow-sm'
+            : 'pointer-events-none select-none whitespace-nowrap rounded bg-white/80 dark:bg-slate-900/80 px-1 text-[11px] font-medium text-slate-600 dark:text-slate-300'
+        }
+      >
+        {formatLength(len, unit)}
+        {angle !== null && <span className="ml-1 font-semibold opacity-70">{angle}°</span>}
+      </div>
+    </Html>
+  )
+}
+
 function DraftDrawOverlay({
   drawMode,
   draftPoints,
@@ -750,6 +752,21 @@ function DraftDrawOverlay({
 }) {
   const isWall = drawMode === 'wall'
   const showHover = Boolean(hoverPoint && draggingNodeIndex === null)
+  const { unit } = useDimensionPrefs()
+
+  // The corner angle at the last point, shown on the live segment when it is not square or straight.
+  const liveAngle = (() => {
+    if (!showHover || draftPoints.length < 2) return null
+    const [px, pz] = draftPoints[draftPoints.length - 2]
+    const [lx, lz] = draftPoints[draftPoints.length - 1]
+    const ax = px - lx, az = pz - lz
+    const bx = hoverPoint[0] - lx, bz = hoverPoint[1] - lz
+    const la = Math.hypot(ax, az), lb = Math.hypot(bx, bz)
+    if (la < 1e-6 || lb < 0.05) return null
+    const deg = (Math.acos(Math.max(-1, Math.min(1, (ax * bx + az * bz) / (la * lb)))) * 180) / Math.PI
+    const r = Math.round(deg * 10) / 10
+    return Math.abs(r - 90) < 0.5 || r > 179.5 ? null : r
+  })()
 
   const previewPolygonPoints = useMemo(() => {
     if (isWall) return []
@@ -876,6 +893,32 @@ function DraftDrawOverlay({
           gapSize={0.2}
         />
       )}
+
+      {/* Measurements: every placed segment, the floor's closing edge, and the live segment to the cursor. */}
+      {draftPoints.slice(1).map((p, i) => (
+        <SegmentLengthLabel key={`draft-len-${i}`} a={draftPoints[i]} b={p} unit={unit} />
+      ))}
+      {!isWall && !showHover && draftPoints.length >= 3 && (
+        <SegmentLengthLabel a={draftPoints[draftPoints.length - 1]} b={draftPoints[0]} unit={unit} />
+      )}
+      {showHover && draftPoints.length > 0 && (
+        <SegmentLengthLabel a={draftPoints[draftPoints.length - 1]} b={hoverPoint} live unit={unit} angle={liveAngle} />
+      )}
+      {showHover && !isWall && draftPoints.length >= 2 && (
+        <SegmentLengthLabel a={hoverPoint} b={draftPoints[0]} unit={unit} />
+      )}
+      {!isWall && previewPolygonPoints.length >= 3 && (() => {
+        const n = previewPolygonPoints.length
+        const cx = previewPolygonPoints.reduce((s, p) => s + p[0], 0) / n
+        const cz = previewPolygonPoints.reduce((s, p) => s + p[1], 0) / n
+        return (
+          <Html position={[cx, 0.1, cz]} center zIndexRange={[6, 0]}>
+            <div className="pointer-events-none select-none whitespace-nowrap rounded bg-amber-50/90 dark:bg-slate-900/90 px-1.5 py-0.5 text-[12px] font-semibold text-amber-700 dark:text-amber-300 shadow-sm">
+              {formatArea(computePolygonArea(previewPolygonPoints), unit)}
+            </div>
+          </Html>
+        )
+      })()}
     </group>
   )
 }
@@ -990,6 +1033,8 @@ export default function SpaceCanvas3D({
     []
   )
   const [movingWallId, setMovingWallId] = useState(null)
+  const [movingSubFloorId, setMovingSubFloorId] = useState(null) // hides its dimensions while it is dragged
+  const { unit, show: showDimensions } = useDimensionPrefs()
   const subFloorGroupsRef = useRef(new Map()) // sub-floor id -> three.js group, moved directly while dragging
   const registerSubFloor = useMemo(
     () => (id, obj) => {
@@ -1183,7 +1228,7 @@ export default function SpaceCanvas3D({
   const floorMat = findFloorMaterial(activeSpace.floorMaterial, floorMaterials)
 
   const areaSqm = floorPolygon
-    ? Math.round(computePolygonArea(floorPolygon))
+    ? computePolygonArea(floorPolygon)
     : width * depth
 
   const gridSize = Math.max(width, depth) * 1.45
@@ -1765,6 +1810,7 @@ export default function SpaceCanvas3D({
         d.moved = true
         justDraggedRef.current = true
         document.body.style.cursor = 'grabbing'
+        setMovingSubFloorId(id)
       }
       d.last = { clientX: e.clientX, clientY: e.clientY, altKey: e.altKey }
       if (!d.raf) d.raf = requestAnimationFrame(place)
@@ -1776,6 +1822,7 @@ export default function SpaceCanvas3D({
       window.removeEventListener('keydown', onKey, true)
       if (d.raf) { cancelAnimationFrame(d.raf); place() }
       itemDragRef.current = null
+      setMovingSubFloorId(null)
       subFloorGroupsRef.current.get(id)?.position.set(0, 0, 0) // the saved points carry the move from here
       if (d.moved && commit && (d.dx || d.dz)) {
         const r2 = (v) => Number(v.toFixed(2))
@@ -2208,7 +2255,7 @@ export default function SpaceCanvas3D({
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="rounded-md bg-amber-50 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-slate-700">
-              {width}m × {depth}m · {areaSqm.toLocaleString()} m²
+              {formatLength(width, unit)} × {formatLength(depth, unit)}{unit === 'mm' ? ' mm' : unit === 'cm' ? ' cm' : ''} · {formatArea(areaSqm, unit)}
             </span>
             {multiplier > 1 && (
               <span className="rounded-md bg-amber-100 dark:bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/30">
@@ -2372,6 +2419,9 @@ export default function SpaceCanvas3D({
             Walkthrough
           </button>
         </div>
+
+        {/* Dimensions: show / hide and unit */}
+        <DimensionsMenu />
 
         {/* Draw Tools Dropdown (Walls view, Floor, Wall) */}
         {!isDrawMode ? (
@@ -2827,6 +2877,61 @@ export default function SpaceCanvas3D({
               : undefined
           }
         />
+
+        {/* Architectural dimensions: everything in 2D; the space and the selected wall or floor in 3D. */}
+        {showDimensions && viewMode !== 'interior' && (() => {
+          const s = dimensionScale(width, depth)
+          const base = isDark ? DIM_COLOR.dark : DIM_COLOR.light
+          const is2d = viewMode === '2d'
+          const hasPolygon = floorPolygon?.length >= 3
+          const selWall = selectedElement?.type === 'wall' ? selectedElement.id : null
+          const selFloor = selectedElement?.type === 'subfloor' ? selectedElement.id : null
+          return (
+            <group>
+              <OverallDimensions width={width} depth={depth} offset={s * (is2d && hasPolygon ? 9 : 5)} y={0.03} scale={s} color={base} unit={unit} xray={is2d} />
+              {is2d && hasPolygon && (
+                <ChainDimensions points={floorPolygon} offset={s * 4} y={0.03} scale={s} color={base} unit={unit} xray />
+              )}
+              {subFloors.map((sf) => {
+                const sel = sf.id === selFloor
+                if ((!is2d && !sel) || sf.id === movingSubFloorId) return null
+                return (
+                  <ChainDimensions
+                    key={`dim-sf-${sf.id}`}
+                    points={sf.points}
+                    offset={s * 3}
+                    y={(sf.elevation ?? 0.06) + 0.02}
+                    scale={s}
+                    color={sel ? DIM_COLOR.accent : base}
+                    emphasized={sel}
+                    unit={unit}
+                    xray={is2d}
+                  />
+                )
+              })}
+              {walls.map((w) => {
+                const sel = w.id === selWall
+                if ((!is2d && !sel) || w.id === movingWallId) return null
+                const pts = w.points || []
+                const loop = pts.length > 3 && pts[0][0] === pts[pts.length - 1][0] && pts[0][1] === pts[pts.length - 1][1]
+                return (
+                  <ChainDimensions
+                    key={`dim-wall-${w.id}`}
+                    points={loop ? pts.slice(0, -1) : pts}
+                    closed={loop}
+                    offset={(w.thickness ?? 0.16) / 2 + s * 3}
+                    y={0.04}
+                    scale={s}
+                    color={sel ? DIM_COLOR.accent : base}
+                    emphasized={sel}
+                    unit={unit}
+                    xray={is2d}
+                  />
+                )
+              })}
+            </group>
+          )
+        })()}
 
         {/* Active Sub-Floor / Wall Drawing Preview */}
         {isDrawMode && (
