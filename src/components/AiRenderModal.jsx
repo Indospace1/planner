@@ -10,7 +10,7 @@ import { getAuthHeaders } from '../services/authService'
 // Model, style and lighting choices come from the server (config/ai.js via /api/render/models).
 
 const fieldClass =
-  'mt-1.5 w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-amber-500 focus:outline-none'
+  'mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-amber-500 focus:outline-none'
 
 let modelsPromise = null
 const loadModels = () => {
@@ -135,16 +135,16 @@ export default function AiRenderModal({ isOpen, onClose, capture, scene }) {
   // Portal to <body>: rendered inside the canvas panel, the backdrop was trapped in that panel's stacking
   // context and the sidebars stayed bright and clickable above it.
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-slate-950/75 backdrop-blur-sm p-4">
-      <div className="flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+      <div className="flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
               <ImagePlus className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">AI Render</h2>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <h2 className="font-display text-base font-bold text-slate-900">AI Render</h2>
+              <p className="text-[11px] text-slate-500">
                 A photorealistic render of this space from the current 3D camera angle
               </p>
             </div>
@@ -154,7 +154,7 @@ export default function AiRenderModal({ isOpen, onClose, capture, scene }) {
             onClick={onClose}
             disabled={busy}
             aria-label="Close"
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white cursor-pointer disabled:opacity-40"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-900 cursor-pointer disabled:opacity-40"
           >
             <X className="h-4 w-4" />
           </button>
@@ -163,7 +163,7 @@ export default function AiRenderModal({ isOpen, onClose, capture, scene }) {
         <div className="grid flex-1 min-h-0 gap-5 overflow-y-auto p-5 lg:grid-cols-[300px_1fr]">
           <form onSubmit={generate} className="flex flex-col gap-3.5">
             <label className="block">
-              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Model</span>
+              <span className="text-xs font-medium text-slate-700">Model</span>
               <select value={model} onChange={(e) => setModel(e.target.value)} className={fieldClass} disabled={!models.length}>
                 {models.length ? (
                   models.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)
@@ -174,14 +174,14 @@ export default function AiRenderModal({ isOpen, onClose, capture, scene }) {
             </label>
             {settings.length > 0 && (
               <label className="block">
-                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Setting</span>
+                <span className="text-xs font-medium text-slate-700">Setting</span>
                 <select value={setting} onChange={(e) => setSetting(e.target.value)} className={fieldClass}>
                   {settings.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
                 </select>
               </label>
             )}
             <label className="block">
-              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Style</span>
+              <span className="text-xs font-medium text-slate-700">Style</span>
               <select value={style} onChange={(e) => setStyle(e.target.value)} className={fieldClass} disabled={!styles.length}>
                 {styles.length ? (
                   styles.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)
@@ -191,7 +191,7 @@ export default function AiRenderModal({ isOpen, onClose, capture, scene }) {
               </select>
             </label>
             <label className="block">
-              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Lighting</span>
+              <span className="text-xs font-medium text-slate-700">Lighting</span>
               <select value={lighting} onChange={(e) => setLighting(e.target.value)} className={fieldClass} disabled={!lights.length}>
                 {lights.length ? (
                   lights.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)
@@ -201,7 +201,7 @@ export default function AiRenderModal({ isOpen, onClose, capture, scene }) {
               </select>
             </label>
             <label className="block">
-              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Extra direction (optional)</span>
+              <span className="text-xs font-medium text-slate-700">Extra direction (optional)</span>
               <textarea
                 rows={3}
                 value={prompt}
@@ -212,7 +212,7 @@ export default function AiRenderModal({ isOpen, onClose, capture, scene }) {
             </label>
 
             {error && (
-              <div className="flex items-start gap-2 rounded-xl border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 px-3 py-2.5 text-xs text-red-700 dark:text-red-300" role="alert">
+              <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-700" role="alert">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{error}</span>
               </div>
@@ -231,7 +231,7 @@ export default function AiRenderModal({ isOpen, onClose, capture, scene }) {
                 type="button"
                 onClick={() => { recapture(); setView(result ? 'split' : 'source') }}
                 disabled={busy}
-                className="flex items-center justify-center gap-2 rounded-xl bg-slate-100 dark:bg-slate-800 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white cursor-pointer disabled:opacity-50"
+                className="flex items-center justify-center gap-2 rounded-xl bg-slate-100 px-4 py-2 text-xs font-medium text-slate-700 hover:text-slate-900 cursor-pointer disabled:opacity-50"
               >
                 <Camera className="h-3.5 w-3.5" />
                 Recapture 3D view
@@ -240,20 +240,20 @@ export default function AiRenderModal({ isOpen, onClose, capture, scene }) {
                 type="button"
                 onClick={download}
                 disabled={!result || busy}
-                className="flex items-center justify-center gap-2 rounded-xl bg-slate-100 dark:bg-slate-800 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex items-center justify-center gap-2 rounded-xl bg-slate-100 px-4 py-2 text-xs font-medium text-slate-700 hover:text-slate-900 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Download className="h-3.5 w-3.5" />
                 Download render (PNG)
               </button>
             </div>
-            <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+            <p className="text-[11px] leading-relaxed text-slate-500">
               Keeps the camera angle, the space and every product with its finish. Move the camera in the 3D view,
               then recapture to render another angle.
             </p>
           </form>
 
           <div className="flex min-h-0 flex-col gap-2">
-            <div className="flex items-center rounded-xl bg-slate-100 dark:bg-slate-800 p-1 self-start" role="group" aria-label="Preview">
+            <div className="flex items-center rounded-xl bg-slate-100 p-1 self-start" role="group" aria-label="Preview">
               {[['source', '3D view'], ['result', 'AI render'], ['split', 'Side by side']].map(([id, label]) => (
                 <button
                   key={id}
@@ -261,7 +261,7 @@ export default function AiRenderModal({ isOpen, onClose, capture, scene }) {
                   disabled={id !== 'source' && !result}
                   onClick={() => setView(id)}
                   className={`rounded-lg px-3 py-1.5 text-xs font-medium transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
-                    view === id ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-600 dark:text-slate-400'
+                    view === id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
                   }`}
                 >
                   {label}
@@ -270,19 +270,19 @@ export default function AiRenderModal({ isOpen, onClose, capture, scene }) {
             </div>
             <div className={`relative grid min-h-72 flex-1 gap-2 ${showSource && showResult ? 'md:grid-cols-2' : ''}`}>
               {showSource && (
-                <figure className="flex items-center justify-center overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950">
+                <figure className="flex items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
                   {source ? <img src={source} alt="Current 3D view" className="max-h-[66vh] w-full object-contain" /> : null}
                 </figure>
               )}
               {showResult && (
-                <figure className="relative flex items-center justify-center overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950">
+                <figure className="relative flex items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
                   <img src={result.url} alt="AI render of the space" className="max-h-[66vh] w-full object-contain" />
                   <figcaption className="absolute bottom-2 right-2 rounded-md bg-slate-900/70 px-2 py-0.5 text-[10px] text-white">{result.model}</figcaption>
                 </figure>
               )}
               {busy && (
-                <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-white/60 dark:bg-slate-950/60" role="status">
-                  <span className="flex items-center gap-2 rounded-xl bg-white dark:bg-slate-900 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 shadow">
+                <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-white/60" role="status">
+                  <span className="flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow">
                     <Loader2 className="h-4 w-4 animate-spin text-amber-500" />
                     Generating render with Gemini…
                   </span>

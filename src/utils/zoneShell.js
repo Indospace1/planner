@@ -3,9 +3,17 @@
 // plan x -> world x, plan y -> world z.
 
 export const OPENING = {
-  door: { sill: 0, height: 2.05, width: 0.9 },
-  window: { sill: 0.9, height: 1.2, width: 1.2 },
+  door: { sill: 0, height: 2.05, width: 0.9, label: 'Door' },
+  window: { sill: 0.9, height: 1.2, width: 1.2, label: 'Window' },
+  sliding: { sill: 0, height: 2.2, width: 1.8, label: 'Sliding door' }, // glass, two panels
+  slidingWindow: { sill: 0.9, height: 1.2, width: 1.5, label: 'Sliding window' },
 }
+export const OPENING_TYPES = Object.keys(OPENING)
+export const openingType = (t) => (OPENING[t] ? t : 'door')
+// Doors you walk through (from the floor) and openings that are glass.
+export const isDoorType = (t) => t === 'door' || t === 'sliding'
+export const isWindowType = (t) => t === 'window' || t === 'slidingWindow'
+export const isSlidingType = (t) => t === 'sliding' || t === 'slidingWindow'
 
 // Low outdoor edges (they do not enclose rooms).
 export const EDGE_KINDS = {
@@ -21,7 +29,7 @@ export const wallLength = (w) => Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y)
 // { c (center, m from the start), half, sill, top, type }, or null when it does not fit. H caps the top, so a
 // lowered wall still shows its doors cut to fit.
 export function openingCutout(o, len, H) {
-  const type = o.type === 'window' ? 'window' : 'door'
+  const type = openingType(o.type)
   const spec = OPENING[type]
   const half = Math.min(o.width || spec.width, len - 0.1) / 2
   if (half <= 0.05) return null

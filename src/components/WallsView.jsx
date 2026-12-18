@@ -48,8 +48,12 @@ export function WallsViewController({ enabled = true }) {
   const current = useWallsView()
   const invalidate = useThree((s) => s.invalidate)
   React.useEffect(() => { invalidate() }, [current, enabled, invalidate]) // views draw on demand
+  const applied = React.useRef(null)
   useFrame(({ scene, camera }) => {
     const m = enabled ? current : 'full'
+    // 'full' does not depend on the camera, and new walls start in full: once applied, there is nothing to do.
+    if (m === 'full' && applied.current === 'full') return
+    applied.current = m
     const walls = []
     scene.traverse((o) => { if (o.userData.wallView) walls.push(o) })
     if (!walls.length) return
@@ -95,7 +99,7 @@ export function WallsViewButton({ className = '' }) {
       title="Walls view: Cutaway → Up → Down → Off (H)"
       aria-label={`Walls view: ${WALL_VIEW_LABEL[current]}. Click for the next view.`}
       className={`inline-flex items-center gap-1.5 transition cursor-pointer ${className} ${
-        current === 'cutaway' ? 'text-amber-700 dark:text-amber-300' : ''
+        current === 'cutaway' ? 'text-amber-700' : ''
       }`}
     >
       <BrickWall className="h-3.5 w-3.5" />

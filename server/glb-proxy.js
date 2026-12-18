@@ -1,37 +1,75 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { optimizeGlb } from './glb-optimize.js';
+import { createGlbStore } from './glb-cache-store.js';
 
 // GET /api/glb?url=<product GLB>   -> the same model, optimized for Three.js (smaller textures, Draco geometry)
-//                                    and cached on disk in data/glb-cache, so each model is optimized once.
+//                                    and cached (server/glb-cache-store.js: local disk and/or the GCS_GLB_BUCKET
+//                                    bucket), so each version of each model is optimized once.
 // GET /api/glb/health              -> 204 when the proxy is running (the browser checks this before using it)
 // GET /api/glb/status?url=<same>   -> { phase: 'idle' | 'downloading' | 'optimizing' | 'ready', received, total }
 //                                    so the browser can show progress while the server prepares a model
 // Add &raw=1 to get the original file. Set GLB_OPTIMIZE=0 to turn optimizing off.
+//
+// Re-uploads: the cache key includes a fingerprint of the original file (its GCS generation, else ETag, else
+// Last-Modified), read with a HEAD request. When the 3D team uploads a new file at the same URL, the fingerprint
+// changes, so the new file is optimized and the old optimized copies are deleted. The fingerprint is re-checked
+// at most every SOURCE_CHECK_MS per model.
 
 const MAX_FILE = 80 * 1024 * 1024;   // refuse bigger model files
-const CACHE_VERSION = 'v2';          // bump when optimizeGlb changes, so old cached files are not reused
+const CACHE_VERSION = 'v4';          // bump when optimizeGlb changes, so old cached files are not reused
 const DEFAULT_HOSTS = ['storage.googleapis.com', 'gopro.indospacegroup.com'];
+const SOURCE_CHECK_MS = 30_000;      // how long a model's fingerprint is trusted before asking the host again
+// The model hosts send Cache-Control: max-age=3600, so an edge cache could hand out the previous upload for an
+// hour. no-cache makes them answer with the file as it is now.
+const FRESH = { 'Cache-Control': 'no-cache' };
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
+const shortHash = (s, n = 10) => crypto.createHash('sha1').update(s).digest('hex').slice(0, n);
+
+// What identifies this upload of the file: changes whenever the file is replaced.
+function fingerprintOf(headers) {
+  const id = headers.get('x-goog-generation') || headers.get('etag') || headers.get('last-modified');
+  return id ? shortHash(id, 8) : null;
+}
 
 export function glbProxyMiddleware(root, env = {}) {
-  const cacheDir = path.join(root, 'data', 'glb-cache');
   const optimize = !/^(0|false|no|off)$/i.test(env.GLB_OPTIMIZE || '');
   const allowed = new Set([...DEFAULT_HOSTS, ...(env.GLB_ALLOWED_HOSTS || '').split(',')].map(s => s.trim().toLowerCase()).filter(Boolean));
-  const inflight = new Map();   // cache file -> Promise, so a model requested twice at once is fetched once
-  const progress = new Map();   // cache file -> { phase, received, total } while a model is being prepared
+  const store = createGlbStore(root, CACHE_VERSION, env);
+  const inflight = new Map();   // cache key -> Promise, so a model requested twice at once is fetched once
+  const progress = new Map();   // cache key -> { phase, received, total } while a model is being prepared
+  const sources = new Map();    // model url -> { fp, until }: last fingerprint seen
+  if (optimize) console.log(`[glb-proxy] optimized models cached in ${store.where}`);
 
-  const cacheFileFor = (target) => {
+  // Every cached copy of one model URL starts with this; the fingerprint follows.
+  const modelPrefix = (target) => {
     const slug = path.basename(target.pathname, path.extname(target.pathname)).replace(/[^\w.-]+/g, '_').slice(0, 60) || 'model';
-    const hash = crypto.createHash('sha1').update(target.href).digest('hex').slice(0, 10);
-    return path.join(cacheDir, `${slug}-${hash}-${CACHE_VERSION}.glb`);
+    return `${slug}-${shortHash(target.href)}-`;
   };
+  const keyFor = (target, fp) => `${modelPrefix(target)}${fp}.glb`;
+
+  // Current fingerprint of the original file, or null when the host can't be asked (then the last known one).
+  async function sourceFingerprint(target) {
+    const known = sources.get(target.href);
+    if (known && known.until > Date.now()) return known.fp;
+    try {
+      const head = await fetch(target, { method: 'HEAD', headers: FRESH, signal: AbortSignal.timeout(10000) });
+      if (head.status === 404) throw fail(404, 'Model request failed (404)');
+      const fp = head.ok ? fingerprintOf(head.headers) : null;
+      if (fp) {
+        sources.set(target.href, { fp, until: Date.now() + SOURCE_CHECK_MS });
+        return fp;
+      }
+    } catch (err) {
+      if (err.status === 404) { sources.delete(target.href); throw err; }
+    }
+    return known?.fp ?? null;
+  }
 
   // Downloads the original file. state (optional) is updated as bytes arrive, for /api/glb/status.
   async function download(target, state = null) {
-    const upstream = await fetch(target, { signal: AbortSignal.timeout(60000) });
+    const upstream = await fetch(target, { headers: FRESH, signal: AbortSignal.timeout(60000) });
     if (!upstream.ok) throw fail(upstream.status, `Model request failed (${upstream.status})`);
     const total = Number(upstream.headers.get('content-length')) || 0;
     if (total > MAX_FILE) throw fail(413, 'Model file too large');
@@ -44,11 +82,12 @@ export function glbProxyMiddleware(root, env = {}) {
       chunks.push(chunk);
       if (state) state.received = received;
     }
-    return Buffer.concat(chunks.map((c) => Buffer.from(c)));
+    return { buf: Buffer.concat(chunks.map((c) => Buffer.from(c))), fp: fingerprintOf(upstream.headers) };
   }
 
-  // The URL stays the same when optimizeGlb changes, so browsers must revalidate: the ETag is the cache file name
-  // (which includes CACHE_VERSION), and an unchanged model costs only a 304.
+  // The URL stays the same when the model or optimizeGlb changes, so browsers must revalidate: the ETag holds
+  // CACHE_VERSION and the source fingerprint, and an unchanged model costs only a 304.
+  const etagFor = (key) => `"${CACHE_VERSION}-${path.basename(key, '.glb')}"`;
   function sendGlb(res, buf, extra = {}, etag = null) {
     res.statusCode = 200;
     res.setHeader('Content-Type', 'model/gltf-binary');
@@ -57,6 +96,34 @@ export function glbProxyMiddleware(root, env = {}) {
     if (etag) res.setHeader('ETag', etag);
     for (const [k, v] of Object.entries(extra)) res.setHeader(k, v);
     res.end(buf);
+  }
+
+  // Downloads, optimizes and stores the model. One job per model at a time.
+  function prepare(target, fp) {
+    const jobId = fp ? keyFor(target, fp) : modelPrefix(target);
+    let job = inflight.get(jobId);
+    if (job) return job;
+    const state = { phase: 'downloading', received: 0, total: 0 };
+    progress.set(jobId, state);
+    job = (async () => {
+      const raw = await download(target, state);
+      const key = keyFor(target, raw.fp || fp || 'nofp');
+      if (raw.fp) sources.set(target.href, { fp: raw.fp, until: Date.now() + SOURCE_CHECK_MS });
+      state.phase = 'optimizing';
+      try {
+        const opt = await optimizeGlb(raw.buf);
+        const out = opt.length < raw.buf.length ? opt : raw.buf;   // never serve a bigger file than the original
+        await store.put(key, out);
+        // Older optimized copies of this model (from before a re-upload) are no longer needed.
+        store.removeOthers(modelPrefix(target), key).catch(() => {});
+        return { buf: out, key, rawLen: raw.buf.length, status: 'MISS' };
+      } catch (err) {
+        console.warn(`[glb-proxy] could not optimize ${target.href}: ${err.message}`);
+        return { buf: raw.buf, key, rawLen: raw.buf.length, status: 'FAILED' };   // serve the original, try again next time
+      }
+    })().finally(() => { inflight.delete(jobId); progress.delete(jobId); });
+    inflight.set(jobId, job);
+    return job;
   }
 
   return async (req, res, next) => {
@@ -72,46 +139,35 @@ export function glbProxyMiddleware(root, env = {}) {
       if (!allowed.has(target.host.toLowerCase())) throw fail(403, `Host ${target.host} is not allowed. Add it to GLB_ALLOWED_HOSTS.`);
 
       if (url.pathname === '/api/glb/status') {
-        const file = cacheFileFor(target);
-        const state = progress.get(file) || (optimize && fs.existsSync(file) ? { phase: 'ready' } : { phase: 'idle' });
+        const fp = optimize ? await sourceFingerprint(target) : null;
+        const key = fp && keyFor(target, fp);
+        const state = (key && progress.get(key)) || progress.get(modelPrefix(target))
+          || (key && await store.has(key) ? { phase: 'ready' } : { phase: 'idle' });
         res.statusCode = 200;
         res.setHeader('Content-Type', 'application/json');
         res.setHeader('Cache-Control', 'no-store');
         return res.end(JSON.stringify({ received: 0, total: 0, ...state }));
       }
 
-      if (!optimize || url.searchParams.get('raw') === '1') return sendGlb(res, await download(target), { 'X-GLB-Cache': 'BYPASS' });
+      if (!optimize || url.searchParams.get('raw') === '1') return sendGlb(res, (await download(target)).buf, { 'X-GLB-Cache': 'BYPASS' });
 
-      const cacheFile = cacheFileFor(target);
-      const etag = `"${path.basename(cacheFile, '.glb')}"`;
-      if (fs.existsSync(cacheFile)) {
+      let fp = await sourceFingerprint(target);
+      let key = fp && keyFor(target, fp);
+      if (!key) {
+        // The host could not be asked and no fingerprint is known: serve the newest cached copy if there is one.
+        const [cached] = await store.list(modelPrefix(target));
+        if (cached) key = cached;
+      }
+      if (key) {
+        const etag = etagFor(key);
         if (req.headers['if-none-match'] === etag) { res.statusCode = 304; res.setHeader('ETag', etag); res.setHeader('Cache-Control', 'no-cache'); return res.end(); }
-        return sendGlb(res, fs.readFileSync(cacheFile), { 'X-GLB-Cache': 'HIT' }, etag);
+        const hit = await store.get(key);
+        if (hit) return sendGlb(res, hit.buf, { 'X-GLB-Cache': hit.from === 'bucket' ? 'HIT-BUCKET' : 'HIT' }, etag);
       }
 
-      let job = inflight.get(cacheFile);
-      if (!job) {
-        const state = { phase: 'downloading', received: 0, total: 0 };
-        progress.set(cacheFile, state);
-        job = (async () => {
-          const raw = await download(target, state);
-          state.phase = 'optimizing';
-          try {
-            const opt = await optimizeGlb(raw);
-            const out = opt.length < raw.length ? opt : raw;   // never serve a bigger file than the original
-            fs.mkdirSync(cacheDir, { recursive: true });
-            fs.writeFileSync(cacheFile, out);
-            return { buf: out, rawLen: raw.length, status: 'MISS' };
-          } catch (err) {
-            console.warn(`[glb-proxy] could not optimize ${target.href}: ${err.message}`);
-            return { buf: raw, rawLen: raw.length, status: 'FAILED' };   // serve the original, try again next time
-          }
-        })().finally(() => { inflight.delete(cacheFile); progress.delete(cacheFile); });
-        inflight.set(cacheFile, job);
-      }
-      const { buf, rawLen, status } = await job;
+      const job = await prepare(target, fp);
       // A failed optimize serves the original once; don't let browsers keep it.
-      return sendGlb(res, buf, { 'X-GLB-Cache': status, 'X-GLB-Original-Bytes': rawLen, 'X-GLB-Optimized-Bytes': buf.length }, status === 'FAILED' ? null : etag);
+      return sendGlb(res, job.buf, { 'X-GLB-Cache': job.status, 'X-GLB-Original-Bytes': job.rawLen, 'X-GLB-Optimized-Bytes': job.buf.length }, job.status === 'FAILED' ? null : etagFor(job.key));
     } catch (err) {
       res.statusCode = err.status || 502;
       res.setHeader('Content-Type', 'application/json');

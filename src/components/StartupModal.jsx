@@ -20,24 +20,24 @@ export default function StartupModal({
   const firstName = (user?.fullname || user?.name || 'there').split(' ')[0]
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 dark:bg-slate-950/80 backdrop-blur-sm p-4">
-      <div className="w-full max-w-lg overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 backdrop-blur-sm p-4">
+      <div className="w-full max-w-lg overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
         {/* Header */}
-        <div className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 px-6 py-5">
+        <div className="border-b border-slate-100 bg-slate-50/80 px-6 py-5">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 shadow-md shadow-amber-500/20">
               <Compass className="h-5 w-5 stroke-[2.2]" />
             </div>
             <div>
-              <div className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-amber-600">
                 TRICOV Space Planner Studio
               </div>
-              <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+              <h2 className="font-display text-lg font-bold text-slate-900">
                 Welcome, {firstName}
               </h2>
             </div>
           </div>
-          <p className="mt-2.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+          <p className="mt-2.5 text-xs leading-relaxed text-slate-500">
             How would you like to start your session? Begin with a blank
             workspace or open the Rio demo project.
           </p>
@@ -46,7 +46,7 @@ export default function StartupModal({
         {/* Options */}
         <div className="p-6 space-y-4">
           {error && (
-            <div className="flex items-start gap-2 rounded-xl border border-rose-200 dark:border-rose-500/35 bg-rose-50 dark:bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300">
+            <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
@@ -58,15 +58,15 @@ export default function StartupModal({
               type="button"
               disabled={loadingDemo}
               onClick={onNewProject}
-              className="group flex flex-col items-start rounded-2xl border border-slate-200 dark:border-slate-700/90 bg-slate-50/70 dark:bg-slate-950/60 hover:border-amber-400 dark:hover:border-amber-500/60 hover:bg-amber-50/50 dark:hover:bg-amber-500/10 p-4 text-left transition cursor-pointer disabled:opacity-50"
+              className="group flex flex-col items-start rounded-2xl border border-slate-200 bg-slate-50/70 hover:border-amber-400 hover:bg-amber-50/50 p-4 text-left transition cursor-pointer disabled:opacity-50"
             >
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-200 group-hover:bg-amber-500 group-hover:text-slate-950 transition">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-200/80 text-slate-700 group-hover:bg-amber-500 group-hover:text-slate-950 transition">
                 <FolderPlus className="h-5 w-5" />
               </div>
-              <div className="mt-3 font-display text-sm font-bold text-slate-900 dark:text-white">
+              <div className="mt-3 font-display text-sm font-bold text-slate-900">
                 New Project
               </div>
-              <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+              <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
                 Start with an empty workspace to create your own project or load
                 a local planner file.
               </p>
@@ -77,7 +77,7 @@ export default function StartupModal({
               type="button"
               disabled={loadingDemo}
               onClick={onLoadDemoPlanner}
-              className="group flex flex-col items-start rounded-2xl border border-amber-300 dark:border-amber-500/45 bg-amber-50/60 dark:bg-amber-500/10 hover:border-amber-500 dark:hover:border-amber-400 p-4 text-left transition cursor-pointer shadow-sm disabled:opacity-70"
+              className="group flex flex-col items-start rounded-2xl border border-amber-300 bg-amber-50/60 hover:border-amber-500 p-4 text-left transition cursor-pointer shadow-sm disabled:opacity-70"
             >
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500 text-slate-950 shadow-xs">
                 {loadingDemo ? (
@@ -86,10 +86,10 @@ export default function StartupModal({
                   <FolderOpen className="h-5 w-5" />
                 )}
               </div>
-              <div className="mt-3 font-display text-sm font-bold text-slate-900 dark:text-white">
+              <div className="mt-3 font-display text-sm font-bold text-slate-900">
                 {loadingDemo ? 'Loading demo…' : 'Demo Project'}
               </div>
-              <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+              <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
                 Load sample hospitality projects &amp; 3D layouts from{' '}
                 <span className="font-mono text-[10px]">rio-planner.json</span>.
               </p>

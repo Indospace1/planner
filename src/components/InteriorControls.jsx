@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { getSurfaceElevationAt } from '../utils/spaceUtils'
-import { openingCutout } from '../utils/zoneShell'
+import { isDoorType, openingCutout } from '../utils/zoneShell'
 
 // Interior view: stand in the room at eye height and walk it like a first-person game.
 //   Click the floor (lockRef): the mouse is captured and moving it turns the view; Esc gives it back.
@@ -45,7 +45,7 @@ function wallPieces(walls) {
       const doors = (w.openings || [])
         .filter((o) => (o.seg | 0) === i)
         .map((o) => openingCutout(o, len, H))
-        .filter((k) => k && k.type === 'door' && k.sill < 0.3)
+        .filter((k) => k && isDoorType(k.type) && k.sill < 0.3)
         .map((k) => [k.c - k.half + BODY * 0.6, k.c + k.half - BODY * 0.6])
         .filter(([lo, hi]) => hi > lo)
       out.push({ ax, az, dx: (bx - ax) / len, dz: (bz - az) / len, len, reach: T / 2 + BODY, doors })

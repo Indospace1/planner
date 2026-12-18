@@ -44,7 +44,7 @@ const GROUPS = [
 ]
 
 const Key = ({ k }) => (
-  <kbd className="inline-flex min-w-[1.6rem] items-center justify-center rounded-md border border-slate-300 dark:border-slate-600 border-b-2 bg-white dark:bg-slate-800 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+  <kbd className="inline-flex min-w-[1.6rem] items-center justify-center rounded-md border border-slate-300 border-b-2 bg-white px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
     {k}
   </kbd>
 )
@@ -53,20 +53,20 @@ export default function ShortcutsDialog({ isOpen, onClose }) {
   if (!isOpen) return null
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 dark:bg-slate-950/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="shortcuts-title"
-        className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 shadow-2xl"
+        className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-3.5">
+        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
           <div className="flex items-center gap-2.5">
-            <Keyboard className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-            <h2 id="shortcuts-title" className="font-display text-base font-bold text-slate-900 dark:text-white">
+            <Keyboard className="h-4 w-4 text-amber-600" />
+            <h2 id="shortcuts-title" className="font-display text-base font-bold text-slate-900">
               Keyboard shortcuts
             </h2>
           </div>
@@ -74,7 +74,7 @@ export default function ShortcutsDialog({ isOpen, onClose }) {
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -82,11 +82,11 @@ export default function ShortcutsDialog({ isOpen, onClose }) {
         <div className="space-y-5 p-5">
           {GROUPS.map((g) => (
             <section key={g.title}>
-              <h3 className="mb-2 text-[11px] font-semibold text-amber-600 dark:text-amber-400">{g.title}</h3>
+              <h3 className="mb-2 text-[11px] font-semibold text-amber-600">{g.title}</h3>
               <dl className="space-y-1.5">
                 {g.keys.map(([keys, label]) => (
                   <div key={label} className="flex items-center justify-between gap-4">
-                    <dt className="text-xs text-slate-600 dark:text-slate-300">{label}</dt>
+                    <dt className="text-xs text-slate-600">{label}</dt>
                     <dd className="flex shrink-0 items-center gap-1">
                       {keys.map((k, i) => <Key key={i} k={k} />)}
                     </dd>
@@ -95,7 +95,7 @@ export default function ShortcutsDialog({ isOpen, onClose }) {
               </dl>
             </section>
           ))}
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">On a Mac, use ⌘ instead of Ctrl.</p>
+          <p className="text-[11px] text-slate-500">On a Mac, use ⌘ instead of Ctrl.</p>
         </div>
       </div>
     </div>

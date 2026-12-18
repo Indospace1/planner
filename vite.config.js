@@ -10,7 +10,7 @@ import { requireUser } from './server/require-user.js'
 import { resolveAiConfig } from './config/ai.js'
 
 // Server-side routes, served by `vite` (dev) and `vite preview`. Secrets in .env stay on the server (no VITE_ prefix).
-//   /api/glb      product GLB models, optimized and cached in data/glb-cache (server/glb-proxy.js)
+//   /api/glb      product GLB models, optimized and cached on disk and/or in GCS_GLB_BUCKET (server/glb-proxy.js)
 //   /api/events   usage log, one JSON line per event in data/events.jsonl (server/events.js)
 //   /api/analyze  Gemini reads an imported floor plan drawing (server/analyze.js)
 //   /api/render   Gemini turns a 3D view snapshot into a photorealistic render (server/render.js)

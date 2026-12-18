@@ -51,7 +51,7 @@ export function DrawingOverlayControl({ overlay, onChange, className = '' }) {
         onClick={() => onChange({ show: !overlay.show })}
         title={overlay.show ? 'Hide the uploaded plan' : 'Show your uploaded plan under the layout'}
         className={`inline-flex items-center gap-1.5 font-semibold transition cursor-pointer ${
-          overlay.show ? 'text-amber-700 dark:text-amber-300' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+          overlay.show ? 'text-amber-700' : 'text-slate-600 hover:text-slate-900'
         }`}
       >
         <FileImage className="h-3.5 w-3.5" />
@@ -69,7 +69,7 @@ export function DrawingOverlayControl({ overlay, onChange, className = '' }) {
             onChange={(e) => onChange({ opacity: Number(e.target.value) })}
             className="h-1 w-20 cursor-pointer accent-amber-500"
           />
-          <span className="w-8 tabular-nums text-[10px] text-slate-500 dark:text-slate-400">{Math.round(overlay.opacity * 100)}%</span>
+          <span className="w-8 tabular-nums text-[10px] text-slate-500">{Math.round(overlay.opacity * 100)}%</span>
         </label>
       )}
     </div>

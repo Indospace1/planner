@@ -795,20 +795,25 @@ function drawSurfaceCanvas(mat) {
   return canvas
 }
 
-/**
- * Returns a cached procedural Three.js CanvasTexture configured for repeating across a surface.
- */
-export function getSurfaceTexture(mat, repeatX = 4, repeatY = 4) {
+// The cached 256 px tile of a material (one tile = mat.tileSize meters), for 2D plan pattern fills.
+export function getSurfaceCanvas(mat) {
   if (!mat || typeof document === 'undefined') return null
-
   const baseKey = `${mat.id}::${mat.pattern || 'solid'}`
   let baseCanvas = surfaceTextureCache.get(baseKey)
   if (!baseCanvas) {
     baseCanvas = drawSurfaceCanvas(mat)
     surfaceTextureCache.set(baseKey, baseCanvas)
   }
+  return baseCanvas
+}
 
-  const tex = new THREE.CanvasTexture(baseCanvas)
+/**
+ * Returns a cached procedural Three.js CanvasTexture configured for repeating across a surface.
+ */
+export function getSurfaceTexture(mat, repeatX = 4, repeatY = 4) {
+  if (!mat || typeof document === 'undefined') return null
+
+  const tex = new THREE.CanvasTexture(getSurfaceCanvas(mat))
   tex.colorSpace = THREE.SRGBColorSpace
   tex.wrapS = THREE.RepeatWrapping
   tex.wrapT = THREE.RepeatWrapping

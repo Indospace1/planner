@@ -68,23 +68,23 @@ export default function SelectedProductCard({
     <div
       data-configure-root
       style={{ transitionDuration: `${FADE_MS}ms` }}
-      className={`pointer-events-none absolute top-14 right-2 z-10 w-fit min-w-[230px] max-w-[300px] rounded-2xl border border-emerald-300/90 dark:border-emerald-500/45 bg-emerald-50/95 dark:bg-slate-900/95 backdrop-blur-md p-2.5 shadow-lg dark:shadow-2xl transition-[opacity,transform] ease-out motion-reduce:transition-none ${
+      className={`pointer-events-none absolute top-14 right-2 z-10 w-fit min-w-[230px] max-w-[300px] rounded-2xl border border-emerald-300/90 bg-emerald-50/95 backdrop-blur-md p-2.5 shadow-lg transition-[opacity,transform] ease-out motion-reduce:transition-none ${
         visible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2'
       }`}
     >
       {/* Product, with its current materials as small chips on the right */}
       <div className="flex items-center gap-2 min-w-0">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-emerald-200/80 dark:border-emerald-500/30 bg-white dark:bg-slate-950 p-0.5">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-emerald-200/80 bg-white p-0.5">
           {pr.featuredImage ? (
             <img src={pr.featuredImage} alt="" className="h-full w-full object-contain" />
           ) : (
-            <Box className="h-3.5 w-3.5 text-emerald-500 dark:text-emerald-400" />
+            <Box className="h-3.5 w-3.5 text-emerald-500" />
           )}
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1.5">
-              <div className="min-w-0 text-[10px] font-semibold tracking-wide text-emerald-700 dark:text-emerald-300 truncate">{pr.sku}</div>
+              <div className="min-w-0 text-[10px] font-semibold tracking-wide text-emerald-700 truncate">{pr.sku}</div>
               {finishes.length > 0 && (
                 <div className={`flex shrink-0 items-center gap-1 ${interactive}`}>
                   {finishes.map(({ key, title, swatch }) => {
@@ -99,7 +99,7 @@ export default function SelectedProductCard({
                         onClick={configure}
                         title={label}
                         aria-label={label}
-                        className="h-3.5 w-3.5 overflow-hidden rounded border border-emerald-300/80 dark:border-slate-600 transition hover:scale-110 hover:border-emerald-500 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                        className="h-3.5 w-3.5 overflow-hidden rounded border border-emerald-300/80 transition hover:scale-110 hover:border-emerald-500 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
                         style={{ backgroundColor: display.color }}
                       >
                         {display.imageUrl && <img src={display.imageUrl} alt="" className="h-full w-full object-cover" />}
@@ -118,7 +118,7 @@ export default function SelectedProductCard({
                     onClick={() => onDelete(it.instanceId)}
                     title="Delete product (Del)"
                     aria-label="Delete product"
-                    className="inline-flex h-5 w-5 items-center justify-center rounded-md border border-rose-200 dark:border-rose-500/35 bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 text-rose-600 dark:text-rose-300 transition cursor-pointer"
+                    className="inline-flex h-5 w-5 items-center justify-center rounded-md border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 transition cursor-pointer"
                   >
                     <Trash2 className="h-3 w-3" />
                   </button>
@@ -130,7 +130,7 @@ export default function SelectedProductCard({
                     onClick={onClose}
                     title="Deselect (Esc)"
                     aria-label="Deselect product"
-                    className="inline-flex h-5 w-5 items-center justify-center rounded-md border border-emerald-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
+                    className="inline-flex h-5 w-5 items-center justify-center rounded-md border border-emerald-200 bg-white hover:bg-slate-100 text-slate-500 hover:text-slate-900 transition cursor-pointer"
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -138,9 +138,9 @@ export default function SelectedProductCard({
               </div>
             )}
           </div>
-          <div className="text-xs font-bold text-slate-900 dark:text-white leading-tight truncate">{pr.name}</div>
+          <div className="text-xs font-bold text-slate-900 leading-tight truncate">{pr.name}</div>
           {pr.unitPrice != null && (
-            <div className="mt-1 text-[10.5px] font-bold tabular-nums text-emerald-700 dark:text-emerald-400 leading-tight truncate">
+            <div className="mt-1 text-[10.5px] font-bold tabular-nums text-emerald-700 leading-tight truncate">
               {formatCurrency(
                 pr.unitPrice,
                 pr.currencySymbol
@@ -150,7 +150,7 @@ export default function SelectedProductCard({
             </div>
           )}
           {finishes.length === 0 && (
-            <div className="text-[10px] text-emerald-800/75 dark:text-slate-400">
+            <div className="text-[10px] text-emerald-800/75">
               {pr.isConfiguratorLoaded ? 'Standard finish' : 'Loading finishes…'}
             </div>
           )}
@@ -159,7 +159,7 @@ export default function SelectedProductCard({
 
       {/* Single compact action row: Configure + Rotate + Duplicate + Angle */}
       {hasActions && (
-        <div className={`mt-2 flex items-center gap-1 border-t border-emerald-200/70 dark:border-emerald-500/20 pt-2 ${interactive}`}>
+        <div className={`mt-2 flex items-center gap-1 border-t border-emerald-200/70 pt-2 ${interactive}`}>
           {hasConfigure && (
             <button
               type="button"
@@ -171,8 +171,8 @@ export default function SelectedProductCard({
               aria-haspopup="dialog"
               className={`flex shrink-0 items-center justify-center gap-1 rounded-lg border px-2 py-1 text-[10.5px] font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
                 configuring
-                  ? 'border-emerald-500 bg-emerald-200/80 text-emerald-950 dark:border-emerald-500/60 dark:bg-emerald-500/25 dark:text-emerald-200'
-                  : 'border-emerald-300/80 bg-white dark:bg-emerald-500/15 text-emerald-800 hover:bg-emerald-100/80 dark:border-emerald-500/35 dark:text-emerald-300 dark:hover:bg-emerald-500/25'
+                  ? 'border-emerald-500 bg-emerald-200/80 text-emerald-950'
+                  : 'border-emerald-300/80 bg-white text-emerald-800 hover:bg-emerald-100/80'
               }`}
             >
               <Palette className="h-3 w-3 shrink-0" />
@@ -186,9 +186,9 @@ export default function SelectedProductCard({
               tabIndex={tab}
               onClick={() => onRotate(it.instanceId, (it.rotation || 0) + (deg * Math.PI) / 180)}
               title={`Rotate ${deg}°`}
-              className="flex shrink-0 items-center justify-center gap-0.5 rounded-lg border border-emerald-200/80 dark:border-slate-700 bg-white/90 dark:bg-slate-800/80 hover:bg-emerald-100/60 dark:hover:bg-slate-700 px-1.5 py-1 text-[10.5px] font-medium text-slate-700 dark:text-slate-200 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+              className="flex shrink-0 items-center justify-center gap-0.5 rounded-lg border border-emerald-200/80 bg-white/90 hover:bg-emerald-100/60 px-1.5 py-1 text-[10.5px] font-medium text-slate-700 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
             >
-              <RotateCw className="h-2.5 w-2.5 text-emerald-600 dark:text-emerald-400" />
+              <RotateCw className="h-2.5 w-2.5 text-emerald-600" />
               +{deg}°
             </button>
           ))}
@@ -199,7 +199,7 @@ export default function SelectedProductCard({
               onClick={() => onDuplicate(it.instanceId)}
               title="Duplicate (Ctrl+D)"
               aria-label="Duplicate product"
-              className="inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-lg border border-emerald-200/80 dark:border-slate-700 bg-white/90 dark:bg-slate-800/80 hover:bg-emerald-100/60 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+              className="inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-lg border border-emerald-200/80 bg-white/90 hover:bg-emerald-100/60 text-slate-600 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
             >
               <Copy className="h-3 w-3" />
             </button>
@@ -207,7 +207,7 @@ export default function SelectedProductCard({
           {onRotate && (
             <span
               title="Current rotation"
-              className="ml-auto shrink-0 rounded-md bg-emerald-100/80 dark:bg-slate-800 px-1.5 py-1 text-[10px] font-mono font-semibold tabular-nums text-emerald-800 dark:text-emerald-300"
+              className="ml-auto shrink-0 rounded-md bg-emerald-100/80 px-1.5 py-1 text-[10px] font-mono font-semibold tabular-nums text-emerald-800"
             >
               {angleOf(it.rotation)}°
             </span>
@@ -216,9 +216,9 @@ export default function SelectedProductCard({
       )}
 
       {onLift && (
-        <div className={`mt-2 border-t border-emerald-200/70 dark:border-emerald-500/20 pt-2 ${interactive}`}>
+        <div className={`mt-2 border-t border-emerald-200/70 pt-2 ${interactive}`}>
           <div className="flex items-center justify-between gap-2">
-            <label htmlFor={`lift-${it.instanceId}`} className="text-[10px] font-semibold text-emerald-800 dark:text-emerald-300">
+            <label htmlFor={`lift-${it.instanceId}`} className="text-[10px] font-semibold text-emerald-800">
               Height above floor (cm)
             </label>
             <DraftNumberInput
@@ -228,7 +228,7 @@ export default function SelectedProductCard({
               step={1}
               value={Math.round((Number(it.lift) || 0) * 100)}
               onCommit={(cm) => onLift(it.instanceId, cm / 100)}
-              className="w-16 rounded-md border border-emerald-300/80 dark:border-slate-700 bg-white dark:bg-slate-900 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:outline-none"
+              className="w-16 rounded-md border border-emerald-300/80 bg-white px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-slate-900 focus:border-emerald-500 focus:outline-none"
             />
           </div>
           <input

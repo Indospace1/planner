@@ -8,7 +8,49 @@ export const doorMat = new THREE.MeshStandardMaterial({ color: '#7a4e2d', roughn
 export const trimMat = new THREE.MeshStandardMaterial({ color: '#f5f2ea', roughness: 0.5 })
 export const glassMat = new THREE.MeshStandardMaterial({ color: '#bfe3f2', transparent: true, opacity: 0.35, roughness: 0.05, metalness: 0.1 })
 export const frameLine = new THREE.LineBasicMaterial({ color: '#5b4636' })
-export const SHARED_MATS = [doorMat, trimMat, glassMat, frameLine]
+export const aluMat = new THREE.MeshStandardMaterial({ color: '#4b5157', roughness: 0.4, metalness: 0.55 }) // sliding frames
+export const SHARED_MATS = [doorMat, trimMat, glassMat, frameLine, aluMat]
+
+// A box of size w × h × d centred at (x, y, z), added to g.
+function box(g, mat, w, h, d, x, y, z) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat)
+  m.position.set(x, y, z)
+  g.add(m)
+  return m
+}
+
+// A sliding door or window: an aluminium frame around the opening and two glass panels on two tracks, each a little
+// over half the width so they overlap in the middle. The door gets a pull handle on the inner panel.
+function slidingFittings(g, k, T) {
+  const ow = k.half * 2, oh = k.top - k.sill, cx = k.c, cy = k.sill + oh / 2
+  const bar = 0.05, depth = Math.min(Math.max(T * 0.7, 0.08), 0.14)
+  box(g, aluMat, ow, bar, depth, cx, k.top - bar / 2, 0) // head
+  box(g, aluMat, ow, bar, depth, cx, k.sill + bar / 2, 0) // sill track
+  box(g, aluMat, bar, oh, depth, cx - ow / 2 + bar / 2, cy, 0) // jambs
+  box(g, aluMat, bar, oh, depth, cx + ow / 2 - bar / 2, cy, 0)
+  const inner = ow - bar * 2, ph = oh - bar * 2, pw = inner / 2 + 0.03, track = depth * 0.22, rail = 0.035
+  const panels = [
+    { x: cx - inner / 2 + pw / 2, z: -track },
+    { x: cx + inner / 2 - pw / 2, z: track },
+  ]
+  for (const p of panels) {
+    const glass = box(g, glassMat, pw - rail * 2, ph - rail * 2, 0.012, p.x, cy, p.z)
+    glass.renderOrder = 1
+    box(g, aluMat, pw, rail, 0.03, p.x, cy + ph / 2 - rail / 2, p.z)
+    box(g, aluMat, pw, rail, 0.03, p.x, cy - ph / 2 + rail / 2, p.z)
+    box(g, aluMat, rail, ph, 0.03, p.x - pw / 2 + rail / 2, cy, p.z)
+    box(g, aluMat, rail, ph, 0.03, p.x + pw / 2 - rail / 2, cy, p.z)
+  }
+  if (k.type === 'sliding') {
+    // Pull handle on the panel's free edge, at hand height, on both faces.
+    const hx = panels[0].x + pw / 2 - rail * 2.2
+    const hy = Math.min(k.sill + 1.0, cy)
+    box(g, aluMat, 0.022, 0.32, 0.03, hx, hy, panels[0].z - 0.03)
+    box(g, aluMat, 0.022, 0.32, 0.03, hx, hy, panels[0].z + 0.03)
+  } else {
+    box(g, trimMat, ow + 0.06, 0.035, T + 0.05, cx, k.sill, 0)
+  }
+}
 
 // The wall body: a len x H face extruded T deep, with a hole per cutout. extA / extB lengthen it past its start
 // and end so neighbouring walls meet at the corners. UVs are in meters on every face.
@@ -131,7 +173,10 @@ export function openingFittings(cutouts, T) {
     frame.position.set(cx, cy, 0)
     // Decoration only: three picks lines up to 1 m away, which would steal clicks near every opening.
     frame.raycast = () => {}
-    if (k.type === 'window') {
+    if (k.type === 'sliding' || k.type === 'slidingWindow') {
+      slidingFittings(g, k, T)
+      g.add(frame)
+    } else if (k.type === 'window') {
       const pane = new THREE.Mesh(new THREE.BoxGeometry(ow, oh, 0.02), glassMat)
       pane.position.set(cx, cy, 0)
       const mullV = new THREE.Mesh(new THREE.BoxGeometry(0.03, oh, 0.045), doorMat)

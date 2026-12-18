@@ -46,8 +46,8 @@ export async function loadProductForPlanner(prod, currency = null) {
 const chipClass = (on, small) =>
   `shrink-0 rounded-full border ${small ? 'px-2 py-0.5 text-[9.5px]' : 'px-2 py-0.5 text-[10px]'} font-semibold transition cursor-pointer ${
     on
-      ? 'border-emerald-500 bg-emerald-500 text-white dark:text-slate-950'
-      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-emerald-400 dark:hover:border-emerald-500/50'
+      ? 'border-emerald-500 bg-emerald-500 text-white'
+      : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-400'
   }`
 
 export default function ProductLibrary({ currency, onAddProduct }) {
@@ -207,7 +207,7 @@ export default function ProductLibrary({ currency, onAddProduct }) {
             onChange={(e) => setTyped(e.target.value)}
             placeholder="Search all products by name or SKU…"
             aria-label="Search Triconville 3D products"
-            className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 py-1.5 pl-8 pr-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none"
+            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none"
           />
         </div>
         {groups.length > 0 && (
@@ -223,13 +223,13 @@ export default function ProductLibrary({ currency, onAddProduct }) {
           </div>
         )}
         {subCats.length > 0 && (
-          <div className="relative border-t border-slate-100 dark:border-slate-800/70 pt-1.5">
+          <div className="relative border-t border-slate-100 pt-1.5">
             {subCatScroll.left && (
               <button
                 type="button"
                 onClick={() => slideSubCats(-1)}
                 aria-label="Scroll sub-categories left"
-                className="absolute left-0 top-1.5 bottom-0 z-10 flex items-center bg-gradient-to-r from-white via-white/95 to-transparent dark:from-slate-900 dark:via-slate-900/95 pr-2 text-slate-500 hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400 cursor-pointer"
+                className="absolute left-0 top-1.5 bottom-0 z-10 flex items-center bg-gradient-to-r from-white via-white/95 to-transparent pr-2 text-slate-500 hover:text-emerald-600 cursor-pointer"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
               </button>
@@ -253,23 +253,23 @@ export default function ProductLibrary({ currency, onAddProduct }) {
                 type="button"
                 onClick={() => slideSubCats(1)}
                 aria-label="Scroll sub-categories right"
-                className="absolute right-0 top-1.5 bottom-0 z-10 flex items-center bg-gradient-to-l from-white via-white/95 to-transparent dark:from-slate-900 dark:via-slate-900/95 pl-2 text-slate-500 hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400 cursor-pointer"
+                className="absolute right-0 top-1.5 bottom-0 z-10 flex items-center bg-gradient-to-l from-white via-white/95 to-transparent pl-2 text-slate-500 hover:text-emerald-600 cursor-pointer"
               >
                 <ChevronRight className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
         )}
-        <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400" aria-live="polite">
+        <div className="flex items-center justify-between text-[10px] text-slate-500" aria-live="polite">
           <span>
             {error ? "Products couldn't load" : loading && !items.length ? 'Loading 3D models…' : (
-              <><span className="font-semibold text-slate-700 dark:text-slate-200">{items.length}</span> of {total} products</>
+              <><span className="font-semibold text-slate-700">{items.length}</span> of {total} products</>
             )}
           </span>
           <span>Click to add · drag to place</span>
         </div>
         {addError && (
-          <div className="flex items-start gap-1.5 rounded-lg border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 px-2.5 py-1.5 text-[11px] text-rose-700 dark:text-rose-300" role="alert">
+          <div className="flex items-start gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] text-rose-700" role="alert">
             <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span>{addError}</span>
           </div>
@@ -278,26 +278,26 @@ export default function ProductLibrary({ currency, onAddProduct }) {
 
       <div ref={listScrollRef} className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-2.5">
         {error ? (
-          <div className="rounded-xl border border-dashed border-rose-300 dark:border-rose-500/30 p-4 text-center text-[11px] text-rose-600 dark:text-rose-400">
+          <div className="rounded-xl border border-dashed border-rose-300 p-4 text-center text-[11px] text-rose-600">
             Products couldn't load. Check your connection, then try again.
-            <button type="button" onClick={() => load(slug, q, 1)} className="mt-2 flex w-full items-center justify-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 font-semibold text-white dark:text-slate-950 hover:bg-emerald-400 cursor-pointer">
+            <button type="button" onClick={() => load(slug, q, 1)} className="mt-2 flex w-full items-center justify-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 font-semibold text-white hover:bg-emerald-400 cursor-pointer">
               <RefreshCw className="h-3 w-3" /> Retry
             </button>
           </div>
         ) : loading && !items.length ? (
           <div className="grid grid-cols-3 gap-1.5" aria-hidden="true">
             {Array.from({ length: 9 }, (_, i) => (
-              <div key={i} className="rounded-lg border border-slate-200 dark:border-slate-800 p-1">
-                <div className="aspect-square animate-pulse rounded-md bg-slate-100 dark:bg-slate-800" />
-                <div className="mt-1.5 h-2 w-4/5 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
-                <div className="mt-1 h-2 w-1/2 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
+              <div key={i} className="rounded-lg border border-slate-200 p-1">
+                <div className="aspect-square animate-pulse rounded-md bg-slate-100" />
+                <div className="mt-1.5 h-2 w-4/5 animate-pulse rounded bg-slate-100" />
+                <div className="mt-1 h-2 w-1/2 animate-pulse rounded bg-slate-100" />
               </div>
             ))}
           </div>
         ) : !items.length ? (
-          <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-800 p-4 text-center text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-[11px] text-slate-500">
             No 3D products {q ? `match "${q}" in any category` : `in ${nameOfSlug}`}.
-            <button type="button" onClick={resetFilters} className="mt-2 block w-full rounded-lg bg-slate-100 dark:bg-slate-800 px-3 py-1.5 font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-900 cursor-pointer">
+            <button type="button" onClick={resetFilters} className="mt-2 block w-full rounded-lg bg-slate-100 px-3 py-1.5 font-semibold text-slate-700 hover:text-slate-900 cursor-pointer">
               Reset filters
             </button>
           </div>
@@ -322,11 +322,11 @@ export default function ProductLibrary({ currency, onAddProduct }) {
                     title={`${p.name} · ${p.sku}`}
                     className={`group relative flex flex-col rounded-lg border p-1 text-left transition cursor-pointer disabled:cursor-wait focus-visible:outline-2 focus-visible:outline-emerald-500 ${
                       done
-                        ? 'border-emerald-400 bg-emerald-50 dark:bg-emerald-500/10'
-                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/60 hover:translate-y-[calc(var(--spacing)*-0.1)] hover:border-emerald-400 hover:shadow-sm dark:hover:border-emerald-500/50'
+                        ? 'border-emerald-400 bg-emerald-50'
+                        : 'border-slate-200 bg-white hover:translate-y-[calc(var(--spacing)*-0.1)] hover:border-emerald-400 hover:shadow-sm'
                     }`}
                   >
-                    <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-white dark:bg-slate-900">
+                    <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-white">
                       {p.featuredImage ? (
                         <img
                           src={p.featuredImage}
@@ -336,29 +336,29 @@ export default function ProductLibrary({ currency, onAddProduct }) {
                           className="h-full w-full object-contain p-1 transition-all duration-200 group-hover:scale-105 group-hover:blur-[1.5px]"
                         />
                       ) : (
-                        <Box className="h-5 w-5 text-slate-300 dark:text-slate-700 transition-all duration-200 group-hover:blur-[1.5px]" />
+                        <Box className="h-5 w-5 text-slate-300 transition-all duration-200 group-hover:blur-[1.5px]" />
                       )}
                       {!busy && !done && (
-                        <span className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1 bg-white/25 dark:bg-slate-950/30 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
-                          <span className="inline-flex items-center gap-0.5 rounded-full border border-slate-200/80 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/90 px-1.5 py-0.5 text-[8.5px] font-semibold text-slate-600 dark:text-slate-300 shadow-xs">
-                            <Move className="h-2.5 w-2.5 text-emerald-600 dark:text-emerald-400" />
+                        <span className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1 bg-white/25 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
+                          <span className="inline-flex items-center gap-0.5 rounded-full border border-slate-200/80 bg-white/90 px-1.5 py-0.5 text-[8.5px] font-semibold text-slate-600 shadow-xs">
+                            <Move className="h-2.5 w-2.5 text-emerald-600" />
                             Drag
                           </span>
-                          <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500 px-2 py-0.5 text-[9px] font-bold text-white dark:text-slate-950 shadow">
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500 px-2 py-0.5 text-[9px] font-bold text-white shadow">
                             <Plus className="h-2.5 w-2.5" /> Add
                           </span>
                         </span>
                       )}
                       {(busy || done) && (
-                        <span className="absolute inset-0 flex items-center justify-center bg-white/70 dark:bg-slate-900/70">
+                        <span className="absolute inset-0 flex items-center justify-center bg-white/70">
                           {busy ? <Loader2 className="h-4 w-4 animate-spin text-emerald-500" /> : <Check className="h-4 w-4 text-emerald-600" />}
                         </span>
                       )}
                     </div>
-                    <span className="mt-1 line-clamp-2 min-h-[1.5rem] px-0.5 text-[9.5px] font-semibold leading-tight text-slate-800 dark:text-slate-100">{p.name}</span>
-                    <span className="truncate px-0.5 text-[8.5px] text-slate-400 dark:text-slate-500">{p.sku}</span>
+                    <span className="mt-1 line-clamp-2 min-h-[1.5rem] px-0.5 text-[9.5px] font-semibold leading-tight text-slate-800">{p.name}</span>
+                    <span className="truncate px-0.5 text-[8.5px] text-slate-400">{p.sku}</span>
                     {p.unitPrice != null && (
-                      <span className="truncate px-0.5 text-[9px] font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{formatCurrency(p.unitPrice, cur)}</span>
+                      <span className="truncate px-0.5 text-[9px] font-bold tabular-nums text-emerald-600">{formatCurrency(p.unitPrice, cur)}</span>
                     )}
                   </button>
                 )
@@ -367,7 +367,7 @@ export default function ProductLibrary({ currency, onAddProduct }) {
             {page < maxPage && (
               <div
                 ref={sentinelRef}
-                className="mt-2 flex items-center justify-center gap-1.5 py-2 text-[10.5px] font-medium text-slate-500 dark:text-slate-400"
+                className="mt-2 flex items-center justify-center gap-1.5 py-2 text-[10.5px] font-medium text-slate-500"
                 role="status"
               >
                 {loading ? (

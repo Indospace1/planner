@@ -61,35 +61,35 @@ export default function SwatchPopup({ x, y, xAlt, placement = 'cursor', item, pr
       ref={ref}
       role="dialog"
       aria-label={`Finishes for ${product.name}`}
-      className="absolute z-30 w-64 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/98 dark:bg-slate-900/98 shadow-2xl backdrop-blur-md"
+      className="absolute z-30 w-64 rounded-xl border border-slate-200 bg-white/98 shadow-2xl backdrop-blur-md"
       style={{ left: pos.left, top: pos.top }}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 px-3 py-2">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-3 py-2">
         <div className="flex min-w-0 items-center gap-1.5">
-          <Palette className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
-          <span className="truncate text-xs font-semibold text-slate-800 dark:text-slate-100">{product.name}</span>
+          <Palette className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+          <span className="truncate text-xs font-semibold text-slate-800">{product.name}</span>
         </div>
-        <button type="button" onClick={onClose} aria-label="Close" className="rounded p-0.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-white cursor-pointer">
+        <button type="button" onClick={onClose} aria-label="Close" className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-800 cursor-pointer">
           <X className="h-3.5 w-3.5" />
         </button>
       </div>
 
       <div className="max-h-72 space-y-2.5 overflow-y-auto px-3 py-2.5">
         {!product.isConfiguratorLoaded && !entries.length ? (
-          <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
             <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-500" /> Loading finishes…
           </div>
         ) : !entries.length ? (
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">This product has one standard finish.</p>
+          <p className="text-[11px] text-slate-500">This product has one standard finish.</p>
         ) : (
           entries.map(({ key, option }) => {
             const active = item.swatches?.[key] || option.swatches[0]
             return (
               <div key={key}>
                 <div className="mb-1 flex items-baseline justify-between gap-2">
-                  <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">{optionTitle(key, option)}</span>
-                  <span className="truncate text-[10px] text-slate-500 dark:text-slate-400">{active?.name}</span>
+                  <span className="text-[11px] font-semibold text-slate-700">{optionTitle(key, option)}</span>
+                  <span className="truncate text-[10px] text-slate-500">{active?.name}</span>
                 </div>
                 <div className="grid grid-cols-7 gap-1">
                   {option.swatches.map((sw, i) => {
@@ -106,7 +106,7 @@ export default function SwatchPopup({ x, y, xAlt, placement = 'cursor', item, pr
                         onMouseEnter={() => setHover(sw)}
                         onMouseLeave={() => setHover(null)}
                         className={`relative aspect-square overflow-hidden rounded-md border transition cursor-pointer ${
-                          on ? 'border-amber-500 ring-2 ring-amber-400/60' : 'border-slate-300 dark:border-slate-700 hover:scale-110'
+                          on ? 'border-amber-500 ring-2 ring-amber-400/60' : 'border-slate-300 hover:scale-110'
                         }`}
                         style={{ backgroundColor: d.color }}
                       >
@@ -122,8 +122,8 @@ export default function SwatchPopup({ x, y, xAlt, placement = 'cursor', item, pr
       </div>
 
       {entries.length > 0 && (
-        <div className="space-y-1.5 border-t border-slate-200 dark:border-slate-800 px-3 py-2">
-          <div className="h-3.5 truncate text-[10px] text-slate-500 dark:text-slate-400">
+        <div className="space-y-1.5 border-t border-slate-200 px-3 py-2">
+          <div className="h-3.5 truncate text-[10px] text-slate-500">
             {hover ? `${hover.code ? `${hover.code} – ` : ''}${hover.name}` : ''}
           </div>
           <div className="flex gap-1.5">
@@ -131,7 +131,7 @@ export default function SwatchPopup({ x, y, xAlt, placement = 'cursor', item, pr
               <button
                 type="button"
                 onClick={() => onApplyAll(item.productId, item.swatches)}
-                className="flex-1 rounded-lg bg-amber-50 dark:bg-slate-800 border border-amber-200 dark:border-transparent px-2 py-1 text-[10.5px] font-semibold text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-slate-700 transition cursor-pointer"
+                className="flex-1 rounded-lg bg-amber-50 border border-amber-200 px-2 py-1 text-[10.5px] font-semibold text-amber-800 hover:bg-amber-100 transition cursor-pointer"
               >
                 Apply to all in space
               </button>
@@ -141,7 +141,7 @@ export default function SwatchPopup({ x, y, xAlt, placement = 'cursor', item, pr
                 type="button"
                 onClick={() => onReset(item.instanceId)}
                 title="Reset finish"
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10.5px] font-medium text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-white transition cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10.5px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition cursor-pointer"
               >
                 <RotateCcw className="h-3 w-3" /> Reset
               </button>

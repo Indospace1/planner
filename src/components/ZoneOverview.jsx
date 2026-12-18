@@ -6,7 +6,7 @@ import { getItemFinishSummary } from '../utils/materialUtils'
 import AiRenderModal from './AiRenderModal'
 import { DrawingOverlayControl, useDrawingOverlay } from './DrawingOverlay'
 import { cycleWallsView, WallsViewButton } from './WallsView'
-import { shellBounds } from '../utils/zoneShell'
+import { isWindowType, shellBounds } from '../utils/zoneShell'
 
 const ZonePlan3D = lazy(() => import('./ZonePlan3D'))
 
@@ -56,7 +56,7 @@ function layoutRooms(subSpaces) {
   return placed
 }
 
-export default function ZoneOverview({ zone, projectName, productsMap = {}, isDark, onSelectSpace, hotkeysEnabled = true }) {
+export default function ZoneOverview({ zone, projectName, productsMap = {}, onSelectSpace, hotkeysEnabled = true }) {
   const [mode, setMode] = useState('2d') // '2d' | '3d'
   const [isRenderOpen, setIsRenderOpen] = useState(false)
   const captureRef = useRef(null)
@@ -101,34 +101,34 @@ export default function ZoneOverview({ zone, projectName, productsMap = {}, isDa
   const showDrawing = Boolean(drawing && overlay.show)
 
   return (
-    <div className="relative flex min-w-0 flex-1 flex-col bg-slate-100 dark:bg-slate-950">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/70 px-5 py-3 backdrop-blur">
+    <div className="relative flex min-w-0 flex-1 flex-col bg-slate-100">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/80 px-5 py-3 backdrop-blur">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <LayoutGrid className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-            <h2 className="truncate font-display text-sm font-bold text-slate-900 dark:text-white">{zone.name}</h2>
-            <span className="rounded-full bg-amber-50 dark:bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+            <LayoutGrid className="h-4 w-4 shrink-0 text-amber-600" />
+            <h2 className="truncate font-display text-sm font-bold text-slate-900">{zone.name}</h2>
+            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
               Full floor plan
             </span>
           </div>
-          <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="mt-0.5 text-[11px] text-slate-500">
             {subs.length} {subs.length === 1 ? 'space' : 'spaces'} · {Math.round(totalArea)} m²
             {view ? ` · ${r1(view.spanW)} × ${r1(view.spanD)} m overall` : ''} · {totalItems} {totalItems === 1 ? 'item' : 'items'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <p className="hidden items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 xl:flex">
+          <p className="hidden items-center gap-1.5 text-[11px] text-slate-500 xl:flex">
             <Maximize2 className="h-3.5 w-3.5" />
             Click a space to open and furnish it
           </p>
           {mode === '3d' && (shell || subs.some((s) => s.walls?.length)) && (
-            <WallsViewButton className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white" />
+            <WallsViewButton className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900" />
           )}
           {view && drawing && (
             <DrawingOverlayControl
               overlay={overlay}
               onChange={setOverlay}
-              className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px]"
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px]"
             />
           )}
           {view && (
@@ -137,13 +137,13 @@ export default function ZoneOverview({ zone, projectName, productsMap = {}, isDa
               onClick={() => setIsRenderOpen(true)}
               disabled={mode !== '3d'}
               title={mode === '3d' ? 'Generate a photorealistic render of this view' : 'Switch to 3D to render'}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:border-amber-400 hover:text-amber-700 dark:hover:text-amber-300 transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:border-amber-400 hover:text-amber-700 transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
             >
               <ImagePlus className="h-3.5 w-3.5" />
               AI Render
             </button>
           )}
-          <div className="flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 p-0.5" role="group" aria-label="View">
+          <div className="flex rounded-lg border border-slate-200 bg-slate-100 p-0.5" role="group" aria-label="View">
             {['2d', '3d'].map((m) => (
               <button
                 key={m}
@@ -152,8 +152,8 @@ export default function ZoneOverview({ zone, projectName, productsMap = {}, isDa
                 onClick={() => setMode(m)}
                 className={`rounded-md px-2.5 py-1 text-[11px] font-semibold uppercase transition cursor-pointer ${
                   mode === m
-                    ? 'bg-white dark:bg-slate-700 text-amber-700 dark:text-amber-300 shadow-sm'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    ? 'bg-white text-amber-700 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-900'
                 }`}
               >
                 {m}
@@ -164,7 +164,7 @@ export default function ZoneOverview({ zone, projectName, productsMap = {}, isDa
       </div>
 
       {arranged && (
-        <div className="border-b border-amber-200 dark:border-amber-500/25 bg-amber-50 dark:bg-amber-500/10 px-5 py-1.5 text-[11px] text-amber-800 dark:text-amber-200">
+        <div className="border-b border-amber-200 bg-amber-50 px-5 py-1.5 text-[11px] text-amber-800">
           {rooms.every((r) => r.auto)
             ? "These spaces weren't placed from a floor plan, so they're shown side by side. Import the plan again to see the real layout."
             : "Spaces you added by hand aren't on the floor plan, so they're shown to its right."}
@@ -173,13 +173,12 @@ export default function ZoneOverview({ zone, projectName, productsMap = {}, isDa
 
       <div className="relative min-h-0 flex-1">
         {view ? (
-          <Suspense fallback={<div className="flex h-full items-center justify-center text-xs text-slate-500 dark:text-slate-400">Loading view…</div>}>
+          <Suspense fallback={<div className="flex h-full items-center justify-center text-xs text-slate-500">Loading view…</div>}>
             <ZonePlan3D
               rooms={rooms}
               shell={shell}
               bounds={{ x0: view.x0, z0: view.z0, x1: view.x1, z1: view.z1, w: view.spanW, d: view.spanD }}
               productsMap={productsMap}
-              isDark={isDark}
               onSelectSpace={onSelectSpace}
               captureRef={captureRef}
               drawing={showDrawing ? drawing : null}
@@ -188,7 +187,7 @@ export default function ZoneOverview({ zone, projectName, productsMap = {}, isDa
             />
           </Suspense>
         ) : (
-          <div className="flex h-full items-center justify-center text-xs text-slate-500 dark:text-slate-400">
+          <div className="flex h-full items-center justify-center text-xs text-slate-500">
             No spaces in this zone yet. Add one with + in the sidebar.
           </div>
         )}
@@ -221,7 +220,7 @@ function describeZoneForRender({ projectName, zone, shell, productsMap }) {
   }
   const products = [...counts].map(([label, n]) => (n > 1 ? `${n}x ${label}` : label))
   const rooms = subs.map((s) => `${s.name} (${findFloorMaterial(s.floorMaterial)?.name || s.floorMaterial} floor)`)
-  const doors = (shell?.openings || []).filter((o) => o.type !== 'window').length
+  const doors = (shell?.openings || []).filter((o) => !isWindowType(o.type)).length
   const windows = (shell?.openings || []).length - doors
   const summary = [
     projectName ? `Project "${projectName}"` : '',

@@ -26,7 +26,7 @@ export default function ModelLoadingBar() {
 
   return (
     <div
-      className="pointer-events-none fixed bottom-5 left-1/2 z-[70] w-[min(380px,calc(100vw-2rem))] -translate-x-1/2 rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white/95 dark:bg-slate-900/95 px-4 py-3 shadow-xl backdrop-blur-md"
+      className="pointer-events-none fixed bottom-5 left-1/2 z-[70] w-[min(380px,calc(100vw-2rem))] -translate-x-1/2 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 shadow-xl backdrop-blur-md"
       role="status"
       aria-live="polite"
     >
@@ -34,14 +34,14 @@ export default function ModelLoadingBar() {
         <Loader2 className={`h-4 w-4 shrink-0 text-amber-500 ${tasks.length ? 'animate-spin' : 'opacity-0'}`} />
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-3">
-            <span className="truncate text-xs font-semibold text-slate-800 dark:text-slate-100">{title}</span>
-            {!indeterminate && <span className="shrink-0 text-[11px] font-semibold tabular-nums text-slate-500 dark:text-slate-400">{pct}%</span>}
+            <span className="truncate text-xs font-semibold text-slate-800">{title}</span>
+            {!indeterminate && <span className="shrink-0 text-[11px] font-semibold tabular-nums text-slate-500">{pct}%</span>}
           </div>
-          <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">{phase}</div>
+          <div className="truncate text-[11px] text-slate-500">{phase}</div>
         </div>
       </div>
       <div
-        className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
+        className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"
         role="progressbar"
         aria-label={`${title}: ${phase}`}
         aria-valuemin={0}

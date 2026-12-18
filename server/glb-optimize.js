@@ -1,6 +1,6 @@
 import { NodeIO, PropertyType } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { dedup, weld, simplify, prune, sparse, textureCompress, draco } from '@gltf-transform/functions';
+import { dedup, weld, simplify, simplifyPrimitive, prune, sparse, textureCompress, draco } from '@gltf-transform/functions';
 import draco3d from 'draco3dgltf';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
@@ -29,12 +29,21 @@ function getIO() {
 // triangle budget. Heavy GLBs (e.g. high-poly wicker/rope weaves) fall through to simplify + Draco recompression.
 const FAST_PATH_MAX_GEOM_BYTES = 1.5 * 1024 * 1024;
 
-// Most triangles a product keeps. Rendering cost scales with triangles, so dense weaves (1M+) are cut to this;
-// models already under it keep every triangle. Measured: Icon Swivel Lounge Chair 1.85M -> ~200k, 12 MB -> 2.3 MB.
+// Triangles a product aims for. Rendering cost scales with triangles, so dense weaves (1M+) are cut towards this;
+// models already under it keep every triangle. A target, not a cap: simplify stops at SIMPLIFY_ERROR first.
 export const TRIANGLE_BUDGET = 200_000;
-// Largest shape change simplify may make, relative to the model's size. Loose enough to reach the budget on weaves;
-// lockBorder keeps open edges in place so the weave does not tear.
-const SIMPLIFY_ERROR = 0.01;
+// Largest shape change simplify may make, relative to the model's size (0.0005 of a 2.2 m sofa is ~1 mm).
+// Weave strands are only a few mm thick: at 0.01 (2 cm) they collapsed into spikes and the Timo backrest went
+// see-through; at 0.001 it was still patchy. 0.0005 looked the same as the original (Timo 3-seater weave
+// 1.22M -> ~720k triangles, 17 MB -> 6.5 MB). lockBorder keeps open edges in place so the weave does not tear.
+const SIMPLIFY_ERROR = 0.0005;
+// Parts under this many triangles (frames, legs, cushions) keep every triangle: they cost little, and cutting them
+// makes round tubes faceted. The budget left after them goes to the heavy parts (the weave). Measured on Timo:
+// the weave is 95%+ of the triangles, and the aluminium frame had been cut from 43k to 4k.
+const LIGHT_PART_TRIANGLES = 50_000;
+// Material effects removed to keep shading cheap. Sheen stays: dark metal finishes (Timo aluminium Coat_Bronze,
+// metallic 1, near-black base) get their colour from it, and without it the frame rendered black.
+const STRIP_EXTENSIONS = new Set(['KHR_materials_anisotropy', 'KHR_materials_specular']);
 
 // Triangle count read from the glTF JSON (accessor counts are stored even for Draco-compressed meshes).
 function countTrianglesInJson(json) {
@@ -71,7 +80,7 @@ async function optimizeDracoGlbImagesOnly(buf, texSize) {
   if (countTrianglesInJson(json) > TRIANGLE_BUDGET) return null;
 
   // Strip heavy shader extensions while keeping KHR_draco_mesh_compression and KHR_texture_transform intact
-  const stripExts = new Set(['KHR_materials_anisotropy', 'KHR_materials_specular', 'KHR_materials_sheen']);
+  const stripExts = STRIP_EXTENSIONS;
   if (Array.isArray(json.extensionsUsed)) {
     json.extensionsUsed = json.extensionsUsed.filter(e => !stripExts.has(e));
   }
@@ -156,7 +165,7 @@ async function optimizeDracoGlbImagesOnly(buf, texSize) {
 //    Draco geometry untouched and only shrinks embedded textures to WebP (~80ms).
 // 2. Otherwise (uncompressed models or heavy models including wicker/rope): runs full gltf-transform, simplifying
 //    down to TRIANGLE_BUDGET when over it, + WebP texture compression + Draco recompression.
-export async function optimizeGlb(inputBuffer, { texSize = 1024 } = {}) {
+export async function optimizeGlb(inputBuffer, { texSize = 1024, simplifyError = SIMPLIFY_ERROR } = {}) {
   const buf = Buffer.isBuffer(inputBuffer) ? inputBuffer : Buffer.from(inputBuffer);
   const fastOut = await optimizeDracoGlbImagesOnly(buf, texSize);
   if (fastOut) return fastOut;
@@ -165,26 +174,43 @@ export async function optimizeGlb(inputBuffer, { texSize = 1024 } = {}) {
   const doc = await io.readBinary(new Uint8Array(buf));
 
   for (const ext of doc.getRoot().listExtensionsUsed()) {
-    if (ext.extensionName === 'KHR_materials_anisotropy' || ext.extensionName === 'KHR_materials_specular' || ext.extensionName === 'KHR_materials_sheen') {
+    if (STRIP_EXTENSIONS.has(ext.extensionName)) {
       ext.dispose();
     }
   }
 
-  let tris = 0;
+  // Keep PropertyType.MATERIAL out of dedup/prune so GLB material array indices (option.texture_idx) never shift
+  await doc.transform(dedup({ propertyTypes: [PropertyType.ACCESSOR, PropertyType.MESH, PropertyType.TEXTURE] }), weld());
+
+  const prims = [];
   for (const mesh of doc.getRoot().listMeshes()) {
     for (const prim of mesh.listPrimitives()) {
       if (prim.getMode() !== 4) continue; // TRIANGLES
       const idx = prim.getIndices();
-      tris += (idx ? idx.getCount() : prim.getAttribute('POSITION')?.getCount() || 0) / 3;
+      prims.push({ prim, tris: (idx ? idx.getCount() : prim.getAttribute('POSITION')?.getCount() || 0) / 3 });
     }
   }
-  const ratio = tris > TRIANGLE_BUDGET ? TRIANGLE_BUDGET / tris : 1;
+  const tris = prims.reduce((s, p) => s + p.tris, 0);
+  if (tris > TRIANGLE_BUDGET) {
+    const heavy = prims.filter((p) => p.tris >= LIGHT_PART_TRIANGLES);
+    const heavyTris = heavy.reduce((s, p) => s + p.tris, 0);
+    const room = TRIANGLE_BUDGET - (tris - heavyTris);
+    if (heavy.length && room > 0) {
+      // Cut only the heavy parts, to fit what the light parts leave of the budget.
+      const ratio = room / heavyTris;
+      const done = new Set();
+      for (const { prim } of heavy) {
+        if (done.has(prim)) continue;
+        done.add(prim);
+        simplifyPrimitive(prim, { simplifier: MeshoptSimplifier, ratio, error: simplifyError, lockBorder: true });
+      }
+    } else {
+      // Many light parts and nothing heavy: cut everything evenly, as before.
+      await doc.transform(simplify({ simplifier: MeshoptSimplifier, ratio: TRIANGLE_BUDGET / tris, error: simplifyError, lockBorder: true }));
+    }
+  }
 
-  // Keep PropertyType.MATERIAL out of dedup/prune so GLB material array indices (option.texture_idx) never shift
   const transforms = [
-    dedup({ propertyTypes: [PropertyType.ACCESSOR, PropertyType.MESH, PropertyType.TEXTURE] }),
-    weld(),
-    ...(ratio < 1 ? [simplify({ simplifier: MeshoptSimplifier, ratio, error: SIMPLIFY_ERROR, lockBorder: true })] : []),
     prune({ propertyTypes: [PropertyType.ACCESSOR, PropertyType.MESH, PropertyType.NODE, PropertyType.SKIN, PropertyType.TEXTURE] }),
     sparse(),
     textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [texSize, texSize], quality: 82 }),

@@ -81,7 +81,8 @@ export async function savePlannerToBucket(token, payload) {
 
   if (!res.ok) {
     const errJson = await res.json().catch(() => null)
-    throw new Error(errJson?.error || `Failed to save ${fileName} (${res.status}).`)
+    const detail = errJson?.detail || errJson?.error
+    throw new Error(detail ? `Failed to save ${fileName} (${res.status}): ${detail}` : `Failed to save ${fileName} (${res.status}).`)
   }
 
   return { fileName }

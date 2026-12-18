@@ -115,8 +115,8 @@ export default function FloorplanImport({ layout, zoneName, compact = false, onF
       <label
         className={`flex ${compact ? 'min-h-26' : 'min-h-36'} cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed transition ${
           drawing
-            ? 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950'
-            : 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 hover:border-amber-400'
+            ? 'border-slate-200 bg-white'
+            : 'border-slate-300 bg-slate-50 hover:border-amber-400'
         } ${busy ? 'pointer-events-none opacity-70' : ''}`}
       >
         <input
@@ -133,9 +133,9 @@ export default function FloorplanImport({ layout, zoneName, compact = false, onF
           <img src={drawing.preview} alt={`Preview of ${drawing.fileName}`} className={`${compact ? 'max-h-36' : 'max-h-48'} w-full object-contain`} />
         ) : (
           <div className={`flex flex-col items-center ${compact ? 'gap-1 p-3' : 'gap-1.5 p-5'} text-center`}>
-            <Upload className={`${compact ? 'h-4 w-4' : 'h-5 w-5'} text-amber-600 dark:text-amber-400`} />
-            <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Choose a floor plan image or PDF</span>
-            <span className="text-[10px] text-slate-500 dark:text-slate-400">
+            <Upload className={`${compact ? 'h-4 w-4' : 'h-5 w-5'} text-amber-600`} />
+            <span className="text-xs font-semibold text-slate-700">Choose a floor plan image or PDF</span>
+            <span className="text-[10px] text-slate-500">
               {compact ? 'PNG, JPG or PDF · Clear walls & dimensions' : 'PNG, JPG or the first page of a PDF'}
             </span>
           </div>
@@ -144,7 +144,7 @@ export default function FloorplanImport({ layout, zoneName, compact = false, onF
 
       {drawing ? (
         <div className="flex items-center justify-between gap-2">
-          <p className="flex min-w-0 items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="flex min-w-0 items-center gap-1.5 text-[11px] text-slate-500">
             <FileImage className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">{drawing.fileName} · click to change</span>
           </p>
@@ -153,7 +153,7 @@ export default function FloorplanImport({ layout, zoneName, compact = false, onF
             onClick={handleAnalyze}
             disabled={busy || !layout}
             title={layout ? undefined : 'Choose sub-spaces or one direct space first'}
-            className="flex shrink-0 items-center gap-1.5 rounded-lg border border-amber-400 dark:border-amber-500/60 bg-amber-50 dark:bg-amber-500/10 px-3 py-1.5 text-[11px] font-semibold text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-500/20 transition cursor-pointer disabled:cursor-wait disabled:opacity-60"
+            className="flex shrink-0 items-center gap-1.5 rounded-lg border border-amber-400 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 transition cursor-pointer disabled:cursor-wait disabled:opacity-60"
           >
             <ScanLine className="h-3.5 w-3.5" />
             {result ? 'Analyze again' : 'Analyze with AI'}
@@ -161,22 +161,22 @@ export default function FloorplanImport({ layout, zoneName, compact = false, onF
         </div>
       ) : null}
       {!layout ? (
-        <p className="text-[10px] font-medium text-amber-700 dark:text-amber-300">Choose how to add the plan above before analyzing.</p>
+        <p className="text-[10px] font-medium text-amber-700">Choose how to add the plan above before analyzing.</p>
       ) : !drawing && !compact ? (
-        <p className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">
+        <p className="text-[10px] leading-relaxed text-slate-500">
           Works best with clear walls, room names and at least two printed dimensions, which set the real scale.
         </p>
       ) : null}
 
       {busy && (
-        <div className="flex items-center gap-2 rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200" role="status">
+        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800" role="status">
           <Loader2 className="h-4 w-4 animate-spin" />
           <span>{progress || 'Working…'}</span>
         </div>
       )}
 
       {error && (
-        <div className="flex items-start gap-2 rounded-xl border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300" role="alert">
+        <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700" role="alert">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -184,18 +184,18 @@ export default function FloorplanImport({ layout, zoneName, compact = false, onF
 
       {result && (
         <div className="space-y-2">
-          <ul className="max-h-36 divide-y divide-slate-100 dark:divide-slate-800 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800">
+          <ul className="max-h-36 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200">
             {subs.map((s) => (
               <li key={s.id} className="flex items-center justify-between gap-3 px-3 py-1.5 text-[11px]">
-                <span className="truncate font-semibold text-slate-800 dark:text-slate-100">{s.name}</span>
-                <span className="shrink-0 tabular-nums text-slate-500 dark:text-slate-400">
+                <span className="truncate font-semibold text-slate-800">{s.name}</span>
+                <span className="shrink-0 tabular-nums text-slate-500">
                   {s.width} × {s.depth} m · {Math.round(areaOf(s))} m²{s.floorPolygon ? ' · shaped' : ''}
                   {direct ? ` · ${s.walls.length} walls · ${s.subFloors.length} sub-floors` : ''}
                 </span>
               </li>
             ))}
           </ul>
-          <ul className="list-disc space-y-0.5 pl-4 text-[10px] leading-relaxed text-slate-600 dark:text-slate-300">
+          <ul className="list-disc space-y-0.5 pl-4 text-[10px] leading-relaxed text-slate-600">
             {[...result.scale, ...result.report].map((line) => <li key={line}>{line}</li>)}
             {result.reviewError && <li>Second check failed ({result.reviewError}); using the first reading only.</li>}
           </ul>

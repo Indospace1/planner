@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react'
 import GlbFurnitureMesh from './GlbFurnitureMesh'
+import PlanCanvas2D from './PlanCanvas2D'
 import { PRODUCT_DRAG_TYPE } from './ProductLibrary'
 import SwatchPopup, { variantEntriesOf } from './SwatchPopup'
 import SelectedProductCard from './SelectedProductCard'
@@ -37,7 +38,7 @@ import {
   getSurfaceTexture,
 } from '../utils/surfaceMaterials'
 import { openingCutout } from '../utils/zoneShell'
-import { ChainDimensions, DIM_COLOR, DimensionsMenu, OverallDimensions, dimensionScale } from './Dimensions'
+import { ChainDimensions, DIM_COLOR, DimensionLayer, DimensionsMenu, OverallDimensions, dimensionScale } from './Dimensions'
 import { formatArea, formatLength, useDimensionPrefs } from '../utils/units'
 import { disposeGroup, openingFittings, wallBodyGeometry, wallJoints } from '../utils/wallMesh'
 
@@ -117,6 +118,16 @@ function DropBridge({ dropRef, invalidateRef }) {
   return null
 }
 
+
+// The 3D view's renderer, for the 2D plan's product pictures (utils/planIcons.js).
+function GlRefBridge({ glRef }) {
+  const gl = useThree((st) => st.gl)
+  useEffect(() => {
+    glRef.current = gl
+    return () => { glRef.current = null }
+  }, [gl, glRef])
+  return null
+}
 
 function CameraRig({ width, depth, spaceKey, viewMode, controlsRef }) {
   const { camera, invalidate } = useThree()
@@ -731,8 +742,8 @@ function SegmentLengthLabel({ a, b, live = false, unit, angle = null }) {
       <div
         className={
           live
-            ? 'pointer-events-none select-none whitespace-nowrap rounded bg-white/90 dark:bg-slate-900/90 px-1.5 py-0.5 text-[12px] font-bold text-blue-600 dark:text-sky-300 shadow-sm'
-            : 'pointer-events-none select-none whitespace-nowrap rounded bg-white/80 dark:bg-slate-900/80 px-1 text-[11px] font-medium text-slate-600 dark:text-slate-300'
+            ? 'pointer-events-none select-none whitespace-nowrap rounded bg-white/90 px-1.5 py-0.5 text-[12px] font-bold text-blue-600 shadow-sm'
+            : 'pointer-events-none select-none whitespace-nowrap rounded bg-white/80 px-1 text-[11px] font-medium text-slate-600'
         }
       >
         {formatLength(len, unit)}
@@ -913,7 +924,7 @@ function DraftDrawOverlay({
         const cz = previewPolygonPoints.reduce((s, p) => s + p[1], 0) / n
         return (
           <Html position={[cx, 0.1, cz]} center zIndexRange={[6, 0]}>
-            <div className="pointer-events-none select-none whitespace-nowrap rounded bg-amber-50/90 dark:bg-slate-900/90 px-1.5 py-0.5 text-[12px] font-semibold text-amber-700 dark:text-amber-300 shadow-sm">
+            <div className="pointer-events-none select-none whitespace-nowrap rounded bg-amber-50/90 px-1.5 py-0.5 text-[12px] font-semibold text-amber-700 shadow-sm">
               {formatArea(computePolygonArea(previewPolygonPoints), unit)}
             </div>
           </Html>
@@ -924,7 +935,6 @@ function DraftDrawOverlay({
 }
 
 export default function SpaceCanvas3D({
-  isDark,
   project,
   parentSpace,
   activeSpace,
@@ -1021,6 +1031,9 @@ export default function SpaceCanvas3D({
   const controlsRef = useRef()
   const captureRef = useRef(null)
   const dropRef = useRef(null)
+  const glRef = useRef(null) // the 3D renderer, for the 2D plan's product pictures
+  const viewBeforeDrawRef = useRef('3d')
+  const planApiRef = useRef(null) // the 2D plan: toWorld(clientX, clientY), itemRect(id)
   const invalidateRef = useRef(null)
   const itemGroupsRef = useRef(new Map()) // instanceId -> three.js group, moved directly while dragging
   const itemDragRef = useRef(null)
@@ -1178,6 +1191,7 @@ export default function SpaceCanvas3D({
 
   const startDrawMode = (mode) => {
     setIsDrawMenuOpen(false)
+    if (!drawMode) viewBeforeDrawRef.current = viewMode === 'interior' ? '3d' : viewMode
     setViewMode('2d')
     setDrawMode(mode)
     updateDraftPoints([])
@@ -1200,14 +1214,14 @@ export default function SpaceCanvas3D({
 
   if (!activeSpace) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center bg-slate-100 dark:bg-slate-950 p-6 text-center text-slate-500 dark:text-slate-400">
-        <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
+      <div className="flex flex-1 flex-col items-center justify-center bg-slate-100 p-6 text-center text-slate-500">
+        <p className="text-sm font-medium text-slate-700">
           {project
             ? 'Select a space from the sidebar to inspect its 3D layout.'
             : 'No project loaded yet.'}
         </p>
         {!project && (
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-xs text-slate-500">
             Create a new project in the left sidebar, or open a saved project file
             from the top bar.
           </p>
@@ -1241,7 +1255,7 @@ export default function SpaceCanvas3D({
     setHoverPoint(null)
     setSnapMark(null)
     setDraggingNode(null)
-    setViewMode('3d')
+    setViewMode(viewBeforeDrawRef.current) // back to the view drawing started from
   }
 
   toolKeysRef.current = (e) => {
@@ -2171,7 +2185,7 @@ export default function SpaceCanvas3D({
     <div
       className={`${
         isWalkthrough ? 'fixed inset-0 z-40' : 'relative isolate flex-1'
-      } ${isWalkthrough && (mouseLook || autoLook) ? 'cursor-none' : ''} bg-slate-100 dark:bg-gradient-to-b dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 overflow-hidden transition-colors`}
+      } ${isWalkthrough && (mouseLook || autoLook) ? 'cursor-none' : ''} bg-slate-100 overflow-hidden transition-colors`}
       ref={rootRef}
       onPointerUp={handlePointerUp}
       onPointerDownCapture={(e) => {
@@ -2179,7 +2193,7 @@ export default function SpaceCanvas3D({
         rightDownPosRef.current = e.button === 2 ? { x: e.clientX, y: e.clientY } : null
         // Shift+drag on the canvas, not over a product: selection box (Shift+click on a product toggles it instead).
         if (
-          e.button === 0 && e.shiftKey && onSelectItems && !isDrawMode && !isWalkthrough &&
+          e.button === 0 && e.shiftKey && onSelectItems && !isDrawMode && !isWalkthrough && viewMode !== '2d' &&
           e.target.tagName === 'CANVAS' && dropRef.current &&
           !dropRef.current.pick(e.clientX, e.clientY, itemGroupsRef.current)
         ) {
@@ -2213,7 +2227,7 @@ export default function SpaceCanvas3D({
         const raw = e.dataTransfer.getData(PRODUCT_DRAG_TYPE)
         if (!raw || !onDropProduct) return
         e.preventDefault()
-        const p = dropRef.current?.(e.clientX, e.clientY)
+        const p = viewMode === '2d' ? planApiRef.current?.toWorld(e.clientX, e.clientY) : dropRef.current?.(e.clientX, e.clientY)
         if (!p) return
         const hw = width / 2 - 0.3, hd = depth / 2 - 0.3
         const at = { x: Number(Math.max(-hw, Math.min(hw, p.x)).toFixed(2)), z: Number(Math.max(-hd, Math.min(hd, p.z)).toFixed(2)) }
@@ -2236,10 +2250,10 @@ export default function SpaceCanvas3D({
       )}
       {/* Top-Left Space Breadcrumb & Area HUD (plus Walkthrough key guide in full-page mode) */}
       <div className="pointer-events-none absolute top-2 left-2 z-10 flex flex-col gap-1.5">
-        <div className="pointer-events-auto inline-flex flex-col gap-1.5 rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-700/60 px-3.5 py-2 shadow-md dark:shadow-xl">
+        <div className="pointer-events-auto inline-flex flex-col gap-1.5 rounded-xl bg-white/90 backdrop-blur-md border border-slate-200 px-3.5 py-2 shadow-md">
           <div className="flex items-center gap-2">
-            <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500 dark:bg-amber-400" />
-            <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" />
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
               <span>{project?.name}</span>
               <span>/</span>
               {parentSpace && (
@@ -2248,55 +2262,55 @@ export default function SpaceCanvas3D({
                   <span>/</span>
                 </>
               )}
-              <span className="font-semibold text-slate-900 dark:text-slate-100">
+              <span className="font-semibold text-slate-900">
                 {activeSpace.name}
               </span>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="rounded-md bg-amber-50 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-slate-700">
+            <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 border border-amber-200">
               {formatLength(width, unit)} × {formatLength(depth, unit)}{unit === 'mm' ? ' mm' : unit === 'cm' ? ' cm' : ''} · {formatArea(areaSqm, unit)}
             </span>
             {multiplier > 1 && (
-              <span className="rounded-md bg-amber-100 dark:bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/30">
+              <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 border border-amber-300">
                 × {multiplier} Units
               </span>
             )}
             {floorPolygon && (
-              <span className="rounded-md bg-emerald-50 dark:bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
+              <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 border border-emerald-200">
                 Custom floor
               </span>
             )}
           </div>
         </div>
         {isWalkthrough && (
-          <div className="pointer-events-auto self-start flex flex-col gap-2 rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-700/60 px-3 py-2 text-[11px] text-slate-700 dark:text-slate-200 shadow-md dark:shadow-xl">
+          <div className="pointer-events-auto self-start flex flex-col gap-2 rounded-xl bg-white/90 backdrop-blur-md border border-slate-200 px-3 py-2 text-[11px] text-slate-700 shadow-md">
             <div className="flex items-center gap-3">
               <div className="flex flex-col items-center gap-0.5">
-                <kbd className="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 font-mono text-[10px] font-bold">W</kbd>
+                <kbd className="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-300 bg-slate-100 font-mono text-[10px] font-bold">W</kbd>
                 <div className="flex items-center gap-0.5">
-                  <kbd className="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 font-mono text-[10px] font-bold">A</kbd>
-                  <kbd className="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 font-mono text-[10px] font-bold">S</kbd>
-                  <kbd className="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 font-mono text-[10px] font-bold">D</kbd>
+                  <kbd className="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-300 bg-slate-100 font-mono text-[10px] font-bold">A</kbd>
+                  <kbd className="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-300 bg-slate-100 font-mono text-[10px] font-bold">S</kbd>
+                  <kbd className="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-300 bg-slate-100 font-mono text-[10px] font-bold">D</kbd>
                 </div>
               </div>
-              <span className="text-slate-400 dark:text-slate-500 text-[10px] font-medium">or</span>
+              <span className="text-slate-400 text-[10px] font-medium">or</span>
               <div className="flex flex-col items-center gap-0.5">
-                <kbd className="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 font-mono text-[10px] font-bold">↑</kbd>
+                <kbd className="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-300 bg-slate-100 font-mono text-[10px] font-bold">↑</kbd>
                 <div className="flex items-center gap-0.5">
-                  <kbd className="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 font-mono text-[10px] font-bold">←</kbd>
-                  <kbd className="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 font-mono text-[10px] font-bold">↓</kbd>
-                  <kbd className="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 font-mono text-[10px] font-bold">→</kbd>
+                  <kbd className="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-300 bg-slate-100 font-mono text-[10px] font-bold">←</kbd>
+                  <kbd className="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-300 bg-slate-100 font-mono text-[10px] font-bold">↓</kbd>
+                  <kbd className="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-300 bg-slate-100 font-mono text-[10px] font-bold">→</kbd>
                 </div>
               </div>
-              <div className="h-8 w-px bg-slate-200 dark:bg-slate-700" />
-              <div className="flex flex-col leading-tight text-[10.5px] text-slate-500 dark:text-slate-400">
-                <span className="font-semibold text-slate-800 dark:text-slate-100">Walk &amp; Strafe</span>
+              <div className="h-8 w-px bg-slate-200" />
+              <div className="flex flex-col leading-tight text-[10.5px] text-slate-500">
+                <span className="font-semibold text-slate-800">Walk &amp; Strafe</span>
                 <span>Space: Run · Left-drag: Look</span>
               </div>
             </div>
-            <div className="flex items-center justify-between gap-2 border-t border-slate-200/80 dark:border-slate-700/70 pt-1.5">
-              <span className="text-[10.5px] text-slate-500 dark:text-slate-400">
+            <div className="flex items-center justify-between gap-2 border-t border-slate-200/80 pt-1.5">
+              <span className="text-[10.5px] text-slate-500">
                 {autoLook ? 'Auto Look: Mouse moves screen' : 'Manual: Hold left-click to look'}
               </span>
               <button
@@ -2306,11 +2320,11 @@ export default function SpaceCanvas3D({
                 title="Toggle FPS Auto Look (F): hides cursor and rotates freely with mouse"
                 className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[10.5px] font-semibold transition cursor-pointer ${
                   autoLook || mouseLook
-                    ? 'border-amber-400 bg-amber-100 text-amber-900 dark:border-amber-500/60 dark:bg-amber-500/20 dark:text-amber-200'
-                    : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:border-amber-400 dark:hover:border-amber-500/50'
+                    ? 'border-amber-400 bg-amber-100 text-amber-900'
+                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-amber-400'
                 }`}
               >
-                <kbd className="rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-1 py-0.2 font-mono text-[9.5px] font-bold">F</kbd>
+                <kbd className="rounded border border-slate-300 bg-white px-1 py-0.2 font-mono text-[9.5px] font-bold">F</kbd>
                 <span>{autoLook || mouseLook ? 'Auto Look: On' : 'Auto Look: Off'}</span>
               </button>
             </div>
@@ -2320,7 +2334,7 @@ export default function SpaceCanvas3D({
           <DrawingOverlayControl
             overlay={overlay}
             onChange={setOverlay}
-            className="pointer-events-auto self-start rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-700/60 px-3 py-1.5 text-xs shadow-md dark:shadow-xl"
+            className="pointer-events-auto self-start rounded-xl bg-white/90 backdrop-blur-md border border-slate-200 px-3 py-1.5 text-xs shadow-md"
           />
         )}
       </div>
@@ -2347,7 +2361,7 @@ export default function SpaceCanvas3D({
 
       {dropHover && (
         <div className="pointer-events-none absolute inset-3 z-20 flex items-center justify-center rounded-2xl border-2 border-dashed border-amber-400 bg-amber-400/10">
-          <span className="rounded-lg bg-white/95 dark:bg-slate-900/95 px-3 py-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300 shadow">
+          <span className="rounded-lg bg-white/95 px-3 py-1.5 text-xs font-semibold text-amber-700 shadow">
             Drop to place in {activeSpace.name}
           </span>
         </div>
@@ -2360,7 +2374,7 @@ export default function SpaceCanvas3D({
             <button
               type="button"
               onClick={() => setIsRenderOpen(true)}
-              className="flex items-center gap-1.5 rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-700/60 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-amber-400 dark:hover:border-amber-500/50 hover:text-amber-700 dark:hover:text-amber-300 transition shadow-md dark:shadow-xl cursor-pointer"
+              className="flex items-center gap-1.5 rounded-xl bg-white/90 backdrop-blur-md border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:border-amber-400 hover:text-amber-700 transition shadow-md cursor-pointer"
               title="Generate a photorealistic render of this view"
             >
               <ImagePlus className="h-3.5 w-3.5" />
@@ -2370,9 +2384,9 @@ export default function SpaceCanvas3D({
               type="button"
               onClick={() => { setAutoLook(false); setViewMode('3d') }}
               title="Exit Walkthrough and return to 3D view (Esc)"
-              className="flex items-center gap-2 rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-700/60 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-amber-400 dark:hover:border-amber-500/50 hover:text-amber-700 dark:hover:text-amber-300 transition shadow-md dark:shadow-xl cursor-pointer"
+              className="flex items-center gap-2 rounded-xl bg-white/90 backdrop-blur-md border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:border-amber-400 hover:text-amber-700 transition shadow-md cursor-pointer"
             >
-              <kbd className="rounded border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-600 dark:text-slate-300">
+              <kbd className="rounded border border-slate-300 bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-600">
                 Esc
               </kbd>
               <span>Exit Walkthrough</span>
@@ -2382,13 +2396,13 @@ export default function SpaceCanvas3D({
         ) : (
         <>
         {/* 3D / 2D Plan Switcher */}
-        <div className="flex items-center rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-700/60 p-1 shadow-md dark:shadow-xl">
+        <div className="flex items-center rounded-xl bg-white/90 backdrop-blur-md border border-slate-200 p-1 shadow-md">
           <button
             onClick={() => setViewMode('3d')}
             className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
               viewMode === '3d'
-                ? 'bg-slate-900 dark:bg-slate-700 text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             <Box className="h-3.5 w-3.5" />
@@ -2398,8 +2412,8 @@ export default function SpaceCanvas3D({
             onClick={() => setViewMode('2d')}
             className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
               viewMode === '2d'
-                ? 'bg-slate-900 dark:bg-slate-700 text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             <Layers className="h-3.5 w-3.5" />
@@ -2411,8 +2425,8 @@ export default function SpaceCanvas3D({
             title="Interior: stand in the room at eye height and walk around (I)"
             className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
               viewMode === 'interior'
-                ? 'bg-slate-900 dark:bg-slate-700 text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             <Footprints className="h-3.5 w-3.5" />
@@ -2431,10 +2445,10 @@ export default function SpaceCanvas3D({
               onClick={() => setIsDrawMenuOpen((o) => !o)}
               aria-expanded={isDrawMenuOpen}
               aria-haspopup="menu"
-              className={`flex items-center gap-1.5 rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border px-3 py-2 text-xs font-medium transition shadow-md dark:shadow-xl cursor-pointer ${
+              className={`flex items-center gap-1.5 rounded-xl bg-white/90 backdrop-blur-md border px-3 py-2 text-xs font-medium transition shadow-md cursor-pointer ${
                 isDrawMenuOpen
-                  ? 'border-amber-400 dark:border-amber-500/60 text-amber-700 dark:text-amber-300'
-                  : 'border-slate-200 dark:border-slate-700/60 text-slate-700 dark:text-slate-200 hover:border-amber-400 dark:hover:border-amber-500/50 hover:text-amber-700 dark:hover:text-amber-300'
+                  ? 'border-amber-400 text-amber-700'
+                  : 'border-slate-200 text-slate-700 hover:border-amber-400 hover:text-amber-700'
               }`}
               title="Draw tools & wall visibility"
             >
@@ -2450,19 +2464,19 @@ export default function SpaceCanvas3D({
             {isDrawMenuOpen && (
               <div
                 role="menu"
-                className="absolute right-0 mt-1.5 min-w-[150px] overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-1 shadow-xl dark:shadow-2xl"
+                className="absolute right-0 mt-1.5 min-w-[150px] overflow-hidden rounded-xl border border-slate-200 bg-white/95 backdrop-blur-md p-1 shadow-xl"
               >
                 {viewMode === '3d' && walls.length > 0 && (
                   <>
-                    <WallsViewButton className="w-full justify-start rounded-lg px-2.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80" />
-                    <div className="my-1 h-px bg-slate-200/80 dark:bg-slate-700/70" />
+                    <WallsViewButton className="w-full justify-start rounded-lg px-2.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100" />
+                    <div className="my-1 h-px bg-slate-200/80" />
                   </>
                 )}
                 <button
                   type="button"
                   role="menuitem"
                   onClick={() => startDrawMode('subfloor')}
-                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-amber-700 dark:hover:text-amber-300 transition cursor-pointer"
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-amber-700 transition cursor-pointer"
                   title="Draw a floor or deck on this space"
                 >
                   <PenTool className="h-3.5 w-3.5" />
@@ -2472,7 +2486,7 @@ export default function SpaceCanvas3D({
                   type="button"
                   role="menuitem"
                   onClick={() => startDrawMode('wall')}
-                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-amber-700 dark:hover:text-amber-300 transition cursor-pointer"
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-amber-700 transition cursor-pointer"
                   title="Draw partition or curtain walls on this space"
                 >
                   <PenTool className="h-3.5 w-3.5" />
@@ -2485,7 +2499,7 @@ export default function SpaceCanvas3D({
           <button
             type="button"
             onClick={cancelDrawMode}
-            className="flex items-center gap-1.5 rounded-xl bg-amber-100 dark:bg-amber-500/20 border border-amber-400 dark:border-amber-500/50 px-3 py-2 text-xs font-semibold text-amber-800 dark:text-amber-300 transition shadow-md cursor-pointer"
+            className="flex items-center gap-1.5 rounded-xl bg-amber-100 border border-amber-400 px-3 py-2 text-xs font-semibold text-amber-800 transition shadow-md cursor-pointer"
           >
             <X className="h-3.5 w-3.5" />
             Stop drawing {drawMode === 'wall' ? 'walls' : 'floors'}
@@ -2497,7 +2511,7 @@ export default function SpaceCanvas3D({
           <button
             onClick={() => setIsRenderOpen(true)}
             disabled={viewMode === '2d'}
-            className="flex items-center gap-1.5 rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-700/60 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-amber-400 dark:hover:border-amber-500/50 hover:text-amber-700 dark:hover:text-amber-300 transition shadow-md dark:shadow-xl cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-xl bg-white/90 backdrop-blur-md border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:border-amber-400 hover:text-amber-700 transition shadow-md cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
             title={viewMode !== '2d' ? 'Generate a photorealistic render of this view' : 'Switch to 3D or Interior to render'}
           >
             <ImagePlus className="h-3.5 w-3.5" />
@@ -2519,8 +2533,8 @@ export default function SpaceCanvas3D({
 
       {/* Applied Toast Notification */}
       {drawNotice && (
-        <div className="pointer-events-none absolute bottom-20 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 rounded-xl border border-emerald-300 dark:border-emerald-500/40 bg-emerald-50/95 dark:bg-emerald-950/90 backdrop-blur-md px-4 py-2 text-xs font-semibold text-emerald-800 dark:text-emerald-200 shadow-lg">
-          <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+        <div className="pointer-events-none absolute bottom-20 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50/95 backdrop-blur-md px-4 py-2 text-xs font-semibold text-emerald-800 shadow-lg">
+          <Check className="h-4 w-4 text-emerald-600" />
           <span>{drawNotice}</span>
         </div>
       )}
@@ -2551,30 +2565,30 @@ export default function SpaceCanvas3D({
 
       {/* Bottom Helper Bar */}
       {isDrawMode ? (
-        <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-10 flex items-center gap-3 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-amber-300 dark:border-amber-500/40 px-4 py-2.5 shadow-xl dark:shadow-2xl">
-          <span className="text-xs text-slate-700 dark:text-slate-200 whitespace-nowrap">
+        <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-10 flex items-center gap-3 rounded-2xl bg-white/95 backdrop-blur-md border border-amber-300 px-4 py-2.5 shadow-xl">
+          <span className="text-xs text-slate-700 whitespace-nowrap">
             {drawMode === 'wall'
               ? `Click points to draw wall · Drag nodes to adjust · Double-click to apply, or click the green node to close · Right-click: cancel · Alt: no snap (${draftPoints.length} pts)`
               : `Click points to draw sub-floor · Drag nodes to adjust · Click green node or double-click to apply · Right-click: cancel · Alt: no snap (${draftPoints.length} pts)`}
           </span>
-          <div className="h-4 w-px bg-slate-200 dark:bg-slate-700" />
+          <div className="h-4 w-px bg-slate-200" />
           <button
             onClick={() => updateDraftPoints((p) => p.slice(0, -1))}
             disabled={draftPoints.length === 0}
-            className="flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-xs text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white disabled:opacity-40 cursor-pointer"
+            className="flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 text-xs text-slate-700 hover:text-slate-950 disabled:opacity-40 cursor-pointer"
           >
             <Undo2 className="h-3.5 w-3.5" />
             Undo
           </button>
           <button
             onClick={cancelDrawMode}
-            className="rounded-lg bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-xs text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+            className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs text-slate-500 hover:text-slate-900 cursor-pointer"
           >
             Cancel
           </button>
         </div>
       ) : viewMode === 'interior' ? (
-        <div className="absolute bottom-4 left-4 z-10 flex items-center gap-3 rounded-xl bg-white/90 dark:bg-slate-900/85 backdrop-blur border border-slate-200 dark:border-slate-800 px-3 py-1.5 text-[11px] text-slate-600 dark:text-slate-400 shadow-xs">
+        <div className="absolute bottom-4 left-4 z-10 flex items-center gap-3 rounded-xl bg-white/90 backdrop-blur border border-slate-200 px-3 py-1.5 text-[11px] text-slate-600 shadow-xs">
           <span>
             {mouseLook
               ? 'Move the mouse to look · W A S D to walk · Space to run · Aim the dot at a product: hold left-click to move it, right-click for finishes · Esc to free the mouse'
@@ -2582,7 +2596,7 @@ export default function SpaceCanvas3D({
                 ? 'Move the mouse to look · W A S D to walk · Space to run · Press F for manual left-drag'
                 : 'Hold left-click & drag to look · W A S D to walk · Space to run · Press F for auto look'}
           </span>
-          <div className="h-4 w-px bg-slate-200 dark:bg-slate-700" />
+          <div className="h-4 w-px bg-slate-200" />
           <div className="flex items-center gap-1" role="group" aria-label="Lens">
             <span className="mr-0.5">Lens</span>
             {LENSES.map((mm) => (
@@ -2593,8 +2607,8 @@ export default function SpaceCanvas3D({
                 aria-pressed={lens === mm}
                 className={`rounded-md px-1.5 py-0.5 font-medium transition cursor-pointer ${
                   lens === mm
-                    ? 'bg-slate-900 dark:bg-slate-700 text-white'
-                    : 'hover:text-slate-900 dark:hover:text-slate-200'
+                    ? 'bg-slate-900 text-white'
+                    : 'hover:text-slate-900'
                 }`}
               >
                 {mm}mm
@@ -2603,12 +2617,12 @@ export default function SpaceCanvas3D({
           </div>
         </div>
       ) : (
-        <div className="pointer-events-none absolute bottom-4 left-4 z-10 flex items-center gap-2 rounded-lg bg-white/85 dark:bg-slate-900/75 backdrop-blur px-3 py-1.5 text-[11px] text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800 shadow-xs">
+        <div className="pointer-events-none absolute bottom-4 left-4 z-10 flex items-center gap-2 rounded-lg bg-white/85 backdrop-blur px-3 py-1.5 text-[11px] text-slate-600 border border-slate-200 shadow-xs">
           <span>Click a product, sub-floor or wall to select it · Shift+click or Shift+drag to select several</span>
           <span>·</span>
           <span>Drag a product to move it</span>
           <span>·</span>
-          <span>{viewMode === '3d' ? 'Scroll to zoom · Right-drag to pan' : 'Scroll to zoom'}</span>
+          <span>{viewMode === '3d' ? 'Scroll to zoom · Right-drag to pan' : 'Scroll to zoom · Drag empty floor to pan'}</span>
         </div>
       )}
 
@@ -2616,16 +2630,16 @@ export default function SpaceCanvas3D({
         ref={finishHintRef}
         role="tooltip"
         style={{ display: 'none' }}
-        className="pointer-events-none absolute z-30 items-center gap-1.5 whitespace-nowrap rounded-lg bg-slate-900/90 dark:bg-white/95 px-2 py-1 text-[11px] font-medium text-white dark:text-slate-900 shadow-md"
+        className="pointer-events-none absolute z-30 items-center gap-1.5 whitespace-nowrap rounded-lg bg-slate-900/90 px-2 py-1 text-[11px] font-medium text-white shadow-md"
       >
-        <MousePointerClick className="h-3 w-3 text-amber-400 dark:text-amber-600" />
+        <MousePointerClick className="h-3 w-3 text-amber-400" />
         Right-click to change material finish
       </div>
 
       <div
         ref={rotateLabelRef}
         style={{ display: 'none' }}
-        className="pointer-events-none absolute z-30 rounded-md bg-slate-900/90 dark:bg-white/95 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-white dark:text-slate-900 shadow-md"
+        className="pointer-events-none absolute z-30 rounded-md bg-slate-900/90 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-white shadow-md"
       />
 
       {marquee && (() => {
@@ -2668,7 +2682,9 @@ export default function SpaceCanvas3D({
               if (swatchMenu?.instanceId === id && swatchMenu.fromCard) return setSwatchMenu(null)
               const r = rootRef.current?.getBoundingClientRect()
               const ox = r?.left || 0, oy = r?.top || 0
-              const p = dropRef.current?.screenRect?.(itemGroupsRef.current.get(id))
+              const p = viewMode === '2d'
+                ? planApiRef.current?.itemRect(id)
+                : dropRef.current?.screenRect?.(itemGroupsRef.current.get(id))
               const onScreen = p && r && p.right > r.left && p.left < r.right && p.bottom > r.top && p.top < r.bottom
               setSwatchMenu(onScreen
                 ? { instanceId: id, x: p.right - ox + 12, xAlt: p.left - ox - 12, y: (p.top + p.bottom) / 2 - oy - 120, placement: 'beside', fromCard: true }
@@ -2709,10 +2725,56 @@ export default function SpaceCanvas3D({
       })()}
 
       {/* Interactive 3D / 2D Canvas */}
+      {/* 2D: a flat drawing (PlanCanvas2D). The 3D view stays mounted underneath, hidden and not drawing, so
+          switching back is instant and its loaded products give the plan their top-view pictures. */}
+      {viewMode === '2d' && (
+        <PlanCanvas2D
+          space={activeSpace}
+          productsMap={productsMap}
+          floorMaterials={floorMaterials}
+          selectedItemId={selectedItemId}
+          groupIds={groupIds}
+          selectedElement={selectedElement}
+          showGrid={showGrid}
+          fitKey={fitKey}
+          drawMode={drawMode}
+          draftPoints={draftPoints}
+          setDraftPoints={updateDraftPoints}
+          onApplyDrawing={applyDrawing}
+          drawing={drawing}
+          overlay={overlay}
+          itemGroupsRef={itemGroupsRef}
+          glRef={glRef}
+          apiRef={planApiRef}
+          rootRef={rootRef}
+          rotateLabelRef={rotateLabelRef}
+          onSelectItem={onSelectItem}
+          onToggleSelectItem={onToggleSelectItem}
+          onSelectItems={onSelectItems}
+          onSelectElement={onSelectElement}
+          onMoveItem={onMoveItem}
+          onMoveItems={onMoveItems}
+          onRotateItem={onRotateItem && !isGroup ? onRotateItem : undefined}
+          onUpdateWall={onUpdateWall}
+          onUpdateSubFloor={onUpdateSubFloor}
+          onItemHover={handleItemHover}
+          onItemContextMenu={
+            onChangeItemSwatch
+              ? (id, cx, cy) => {
+                  const r = rootRef.current?.getBoundingClientRect()
+                  onSelectItem(id)
+                  setSwatchMenu({ instanceId: id, x: cx - (r?.left || 0) + 6, y: cy - (r?.top || 0) + 6 })
+                }
+              : undefined
+          }
+        />
+      )}
       <Canvas
         shadows
-        // Draw only when something changes, and cap the pixel ratio, like 2d_floorplan (view3d.js).
-        frameloop="demand"
+        // Draw only when something changes, and cap the pixel ratio, like 2d_floorplan (view3d.js). Not at all
+        // while the 2D plan is shown.
+        frameloop={viewMode === '2d' ? 'never' : 'demand'}
+        style={viewMode === '2d' ? { visibility: 'hidden', pointerEvents: 'none' } : undefined}
         dpr={[1, 1.75]}
         camera={{ fov: 42, near: 0.2, far: 1200, position: [14, 14, 16] }}
         onPointerMissed={(e) => {
@@ -2725,14 +2787,14 @@ export default function SpaceCanvas3D({
           }
         }}
       >
-        <color attach="background" args={[isDark ? '#0b1120' : '#eef2f6']} />
-        <ambientLight intensity={isDark ? 0.65 : 0.85} />
+        <color attach="background" args={['#eef2f6']} />
+        <ambientLight intensity={0.85} />
         <hemisphereLight
-          args={[isDark ? '#f8fafc' : '#ffffff', isDark ? '#1e293b' : '#cbd5e1', isDark ? 0.45 : 0.6]}
+          args={['#ffffff', '#cbd5e1', 0.6]}
         />
         <directionalLight
           position={[Math.max(width, 20) * 0.6, Math.max(width, depth, 20) * 0.9, Math.max(depth, 20) * 0.5]}
-          intensity={isDark ? 1.15 : 1.05}
+          intensity={1.05}
           castShadow
           shadow-mapSize={[1024, 1024]}
         />
@@ -2783,10 +2845,10 @@ export default function SpaceCanvas3D({
           args={[gridSize, gridSize]}
           cellSize={cellSize}
           cellThickness={0.5}
-          cellColor={isDark ? (floorMat?.gridColor || '#334155') : '#cbd5e1'}
+          cellColor="#cbd5e1"
           sectionSize={sectionSize}
           sectionThickness={1}
-          sectionColor={isDark ? '#475569' : '#94a3b8'}
+          sectionColor="#94a3b8"
           fadeDistance={Math.max(width, depth) * 2.5}
           fadeStrength={1}
         />
@@ -2879,15 +2941,15 @@ export default function SpaceCanvas3D({
         />
 
         {/* Architectural dimensions: everything in 2D; the space and the selected wall or floor in 3D. */}
-        {showDimensions && viewMode !== 'interior' && (() => {
+        {showDimensions && viewMode === '3d' && (() => {
           const s = dimensionScale(width, depth)
-          const base = isDark ? DIM_COLOR.dark : DIM_COLOR.light
+          const base = DIM_COLOR.base
           const is2d = viewMode === '2d'
           const hasPolygon = floorPolygon?.length >= 3
           const selWall = selectedElement?.type === 'wall' ? selectedElement.id : null
           const selFloor = selectedElement?.type === 'subfloor' ? selectedElement.id : null
           return (
-            <group>
+            <DimensionLayer>
               <OverallDimensions width={width} depth={depth} offset={s * (is2d && hasPolygon ? 9 : 5)} y={0.03} scale={s} color={base} unit={unit} xray={is2d} />
               {is2d && hasPolygon && (
                 <ChainDimensions points={floorPolygon} offset={s * 4} y={0.03} scale={s} color={base} unit={unit} xray />
@@ -2929,12 +2991,12 @@ export default function SpaceCanvas3D({
                   />
                 )
               })}
-            </group>
+            </DimensionLayer>
           )
         })()}
 
         {/* Active Sub-Floor / Wall Drawing Preview */}
-        {isDrawMode && (
+        {isDrawMode && viewMode !== '2d' && (
           <DraftDrawOverlay
             drawMode={drawMode}
             draftPoints={draftPoints}
@@ -2957,7 +3019,7 @@ export default function SpaceCanvas3D({
           />
         )}
         {/* Where the drawing point snapped: a ring on a corner, a smaller one on a wall or floor edge. */}
-        {snapMark && (isDrawMode ? hoverPoint : movingWallId || draggingNode?.kind === 'wall') && (
+        {viewMode !== '2d' && snapMark && (isDrawMode ? hoverPoint : movingWallId || draggingNode?.kind === 'wall') && (
           <PointHandle
             position={[snapMark.x, 0.11, snapMark.z]}
             color="#16a34a"
@@ -3000,6 +3062,7 @@ export default function SpaceCanvas3D({
         <CaptureBridge captureRef={captureRef} />
         {drawing && overlay.show && <DrawingPlane underlay={drawing} opacity={overlay.opacity} />}
         <WallsViewController enabled={viewMode === '3d'} />
+        <GlRefBridge glRef={glRef} />
         <DropBridge dropRef={dropRef} invalidateRef={invalidateRef} />
         <RedrawOnLoad />
       </Canvas>

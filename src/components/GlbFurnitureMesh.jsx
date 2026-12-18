@@ -177,6 +177,8 @@ function LoadedGlbModel({ url, item, product, isSelected, onRotateStart }) {
   // Clone scene graph per placed instance (shares GPU geometries)
   const clonedScene = useMemo(() => {
     const clone = gltf.scene.clone(true)
+    // The 2D plan finds the loaded, finish-applied model by this tag to draw its top view (utils/planIcons.js).
+    clone.userData.planModel = true
     clone.traverse((obj) => {
       if (obj.isMesh) {
         // Like 2d_floorplan (items3d.js): heavy parts such as wicker and rope weaves skip shadows, which would

@@ -1,6 +1,6 @@
 import { detectRoomPolygons, pointInPolygon } from './rooms.js'
 import { uid } from '../utils/spaceUtils.js'
-import { EDGE_KINDS, OPENING, isSolidWall } from '../utils/zoneShell.js'
+import { EDGE_KINDS, OPENING, isSolidWall, isWindowType, openingType } from '../utils/zoneShell.js'
 
 // Turns a plan built from an imported drawing ({ walls, rooms, zones } in meters, see ai.js buildPlan) into
 // planner spaces: one zone named after the drawing, holding a sub-space per enclosed room and per outdoor area.
@@ -165,7 +165,7 @@ export function drawingToSpaces(plan, { name = 'Imported floor plan', underlay =
         wallHeight: r2(plan.wallHeight || 2.7),
         walls: plan.walls.map((w) => ({ a: { ...w.a }, b: { ...w.b }, thickness: w.thickness || 0.15, ...(w.kind && { kind: w.kind }) })),
         openings: (plan.openings || []).map((o) => ({
-          wall: o.wall, t: o.t, width: o.width, type: o.type === 'window' ? 'window' : 'door',
+          wall: o.wall, t: o.t, width: o.width, type: openingType(o.type),
           ...(o.sill != null && { sill: o.sill }),
           ...(o.height != null && { height: o.height }),
         })),
@@ -201,7 +201,7 @@ function wallOpenings(wi, openings) {
       seg: 0,
       t: o.t,
       width: o.width || (OPENING[o.type] || OPENING.door).width,
-      type: o.type === 'window' ? 'window' : 'door',
+      type: openingType(o.type),
       ...(o.sill != null && { sill: o.sill }),
       ...(o.height != null && { height: o.height }),
     }))
@@ -276,7 +276,7 @@ export function drawingToDirectSpace(plan, { name = 'Imported floor plan', under
   })
 
   const placed = spaceWalls.flatMap((w) => w.openings || [])
-  const doors = placed.filter((o) => o.type !== 'window').length
+  const doors = placed.filter((o) => !isWindowType(o.type)).length
   const windows = placed.length - doors
   const report = [
     `One space of ${r2(box.w)} × ${r2(box.d)} m (the box around everything drawn).`,

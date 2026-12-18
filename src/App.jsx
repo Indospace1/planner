@@ -81,15 +81,10 @@ function collectProjectSkus(projects = []) {
 }
 
 export default function App() {
-  const [theme, setTheme] = useState(() => {
-    const saved = window.localStorage.getItem('tcv-theme')
-    return saved === 'dark' ? 'dark' : 'light'
-  })
-
+  // Dark mode was removed: forget a saved theme from older versions.
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'dark')
-    window.localStorage.setItem('tcv-theme', theme)
-  }, [theme])
+    window.localStorage.removeItem('tcv-theme')
+  }, [])
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(true)
 
@@ -1277,7 +1272,7 @@ export default function App() {
 
   if (authChecking) {
     return (
-      <div className="flex h-screen w-screen flex-col items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300">
+      <div className="flex h-screen w-screen flex-col items-center justify-center bg-slate-50 text-slate-600">
         <Loader2 className="h-8 w-8 animate-spin text-amber-500" />
         <p className="mt-3 text-xs font-medium">
           Checking your sign-in…
@@ -1291,19 +1286,15 @@ export default function App() {
       <AuthModal
         loading={authLoading}
         error={authError}
-        theme={theme}
-        onChangeTheme={setTheme}
         onLogin={handleLogin}
       />
     )
   }
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200">
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-slate-50 text-slate-900 transition-colors duration-200">
       <TopBar
         user={authUser}
-        theme={theme}
-        onChangeTheme={setTheme}
         onOpenFulfillment={() => setIsFulfillmentOpen(true)}
         fulfillmentSummary={fulfillmentSummary}
         onSavePlanner={handleSavePlanner}
@@ -1335,13 +1326,11 @@ export default function App() {
             zone={overviewZone}
             projectName={selectedProject?.name}
             productsMap={productsMap}
-            isDark={theme === 'dark'}
             onSelectSpace={handleSelectSpace}
             hotkeysEnabled={!anyDialogOpen && !isShortcutsOpen}
           />
         ) : (
         <SpaceCanvas3D
-          isDark={theme === 'dark'}
           project={selectedProject}
           parentSpace={parentSpace}
           activeSpace={activeSpace}

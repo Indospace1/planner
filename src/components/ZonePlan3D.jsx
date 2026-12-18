@@ -86,7 +86,7 @@ function Walls({ shell, height }) {
   return <primitive object={group} />
 }
 
-function RoomFloor({ room, hot, onHover, onOpen, isDark }) {
+function RoomFloor({ room, hot, onHover, onOpen }) {
   const { space: s, cx, cz } = room
   const mat = findFloorMaterial(s.floorMaterial)
   const geometry = useMemo(() => {
@@ -133,9 +133,7 @@ function RoomFloor({ room, hot, onHover, onOpen, isDark }) {
           className={`select-none whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[10px] font-semibold shadow-sm ${
             hot
               ? 'border-amber-400 bg-amber-50 text-amber-900'
-              : isDark
-                ? 'border-slate-700 bg-slate-900/85 text-slate-100'
-                : 'border-slate-200 bg-white/90 text-slate-800'
+              : 'border-slate-200 bg-white/90 text-slate-800'
           }`}
         >
           {s.name}
@@ -171,7 +169,7 @@ function FitCamera({ bounds, topView, height }) {
   return null
 }
 
-export default function ZonePlan3D({ rooms, shell, bounds, productsMap, isDark, onSelectSpace, captureRef, drawing, drawingOpacity = 0.5, topView = false }) {
+export default function ZonePlan3D({ rooms, shell, bounds, productsMap, onSelectSpace, captureRef, drawing, drawingOpacity = 0.5, topView = false }) {
   const [hoverId, setHoverId] = useState(null)
   const height = shell?.wallHeight || 2.7
   // Center the plan on the origin so the camera orbits around its middle.
@@ -181,10 +179,10 @@ export default function ZonePlan3D({ rooms, shell, bounds, productsMap, isDark, 
 
   return (
     <Canvas shadows frameloop="demand" dpr={[1, 1.75]} camera={{ fov: FOV, near: 0.1, far: 1000, position: [size, size, size] }}>
-      <color attach="background" args={[isDark ? '#0b1120' : '#eef2f6']} />
-      <ambientLight intensity={isDark ? 0.6 : 0.8} />
-      <hemisphereLight args={[isDark ? '#f8fafc' : '#ffffff', isDark ? '#1e293b' : '#cbd5e1', isDark ? 0.45 : 0.6]} />
-      <directionalLight position={[size * 0.6, size * 1.1, size * 0.4]} intensity={isDark ? 1.1 : 1.0} castShadow shadow-mapSize={[2048, 2048]}>
+      <color attach="background" args={['#eef2f6']} />
+      <ambientLight intensity={0.8} />
+      <hemisphereLight args={['#ffffff', '#cbd5e1', 0.6]} />
+      <directionalLight position={[size * 0.6, size * 1.1, size * 0.4]} intensity={1.0} castShadow shadow-mapSize={[2048, 2048]}>
         <orthographicCamera attach="shadow-camera" args={[-size, size, size, -size, 0.1, size * 4]} />
       </directionalLight>
       {/* Top view: no orbit; drag (left or right button, or one finger) pans across the plan, the wheel zooms. */}
@@ -205,12 +203,12 @@ export default function ZonePlan3D({ rooms, shell, bounds, productsMap, isDark, 
 
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} receiveShadow>
         <planeGeometry args={[size * 4, size * 4]} />
-        <meshStandardMaterial color={isDark ? '#111827' : '#e5e7eb'} roughness={1} />
+        <meshStandardMaterial color="#e5e7eb" roughness={1} />
       </mesh>
 
       <group position={[ox, 0, oz]}>
         {rooms.map((r) => (
-          <RoomFloor key={r.space.id} room={r} hot={hoverId === r.space.id} onHover={setHoverId} onOpen={onSelectSpace} isDark={isDark} />
+          <RoomFloor key={r.space.id} room={r} hot={hoverId === r.space.id} onHover={setHoverId} onOpen={onSelectSpace} />
         ))}
         {drawing && <DrawingPlane underlay={drawing} opacity={drawingOpacity} />}
         {shell?.walls?.length > 0 && <Walls shell={shell} height={height} />}

@@ -86,20 +86,20 @@ export default function CreateSpaceModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-slate-950/75 backdrop-blur-sm p-4">
-      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
               <Layers className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
+              <h2 className="font-display text-base font-bold text-slate-900">
                 {isAddingSubSpace
                   ? `Add sub-space to ${parentSpace.name}`
                   : 'Add new space to project'}
               </h2>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="text-[11px] text-slate-500">
                 Configure floor dimensions, unit count, and surface finish
               </p>
             </div>
@@ -109,7 +109,7 @@ export default function CreateSpaceModal({
             onClick={handleClose}
             disabled={importBusy}
             aria-label="Close"
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -117,7 +117,7 @@ export default function CreateSpaceModal({
 
         <form onSubmit={handleSubmit} className="max-h-[calc(90vh-4.5rem)] overflow-y-auto p-5 space-y-4">
           <label className="block">
-            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+            <span className="text-xs font-medium text-slate-700">
               {isAddingSubSpace ? 'Sub-space name *' : 'Space name *'}
             </span>
             <input
@@ -133,7 +133,7 @@ export default function CreateSpaceModal({
                 setName(e.target.value)
                 setNameAuto(!e.target.value.trim())
               }}
-              className="mt-1.5 w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-amber-500 focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-amber-500 focus:outline-none"
             />
           </label>
 
@@ -150,13 +150,13 @@ export default function CreateSpaceModal({
                 }}
                 className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition cursor-pointer disabled:cursor-wait ${
                   importing
-                    ? 'border-amber-400 dark:border-amber-500/60 bg-amber-50 dark:bg-amber-500/10 text-amber-900 dark:text-amber-200'
-                    : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    ? 'border-amber-400 bg-amber-50 text-amber-900'
+                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:text-slate-900'
                 }`}
               >
                 <span
                   className={`flex h-3.5 w-3.5 items-center justify-center rounded-full border ${
-                    importing ? 'border-amber-500' : 'border-slate-400 dark:border-slate-500'
+                    importing ? 'border-amber-500' : 'border-slate-400'
                   }`}
                 >
                   {importing && <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />}
@@ -166,7 +166,7 @@ export default function CreateSpaceModal({
 
               {importing && (
                 <fieldset className="space-y-1.5" disabled={importBusy}>
-                  <legend className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  <legend className="text-xs font-medium text-slate-700">
                     1. How should this plan be added?
                   </legend>
                   <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Plan layout">
@@ -182,8 +182,8 @@ export default function CreateSpaceModal({
                         onClick={() => setImportLayout(id)}
                         className={`rounded-xl border p-2.5 text-left transition cursor-pointer disabled:cursor-wait ${
                           importLayout === id
-                            ? 'border-amber-400 dark:border-amber-500/60 bg-amber-50 dark:bg-amber-500/10 text-amber-900 dark:text-amber-200 ring-2 ring-amber-400/30'
-                            : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-slate-600 dark:text-slate-400 hover:border-amber-300 hover:text-slate-900 dark:hover:text-slate-200'
+                            ? 'border-amber-400 bg-amber-50 text-amber-900 ring-2 ring-amber-400/30'
+                            : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-amber-300 hover:text-slate-900'
                         }`}
                       >
                         <div className="text-xs font-semibold">{title}</div>
@@ -191,7 +191,7 @@ export default function CreateSpaceModal({
                       </button>
                     ))}
                   </div>
-                  <p className="pt-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">2. Upload and analyze</p>
+                  <p className="pt-1.5 text-xs font-medium text-slate-700">2. Upload and analyze</p>
                 </fieldset>
               )}
 
@@ -220,8 +220,8 @@ export default function CreateSpaceModal({
                 disabled={importing}
                 className={`rounded-xl border p-2.5 text-left transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
                   !hasSubSpaces && !importing
-                    ? 'border-amber-400 dark:border-amber-500/60 bg-amber-50 dark:bg-amber-500/10 text-amber-900 dark:text-amber-200'
-                    : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                    ? 'border-amber-400 bg-amber-50 text-amber-900'
+                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:text-slate-900'
                 }`}
               >
                 <div className="text-xs font-semibold">Direct floor space</div>
@@ -233,8 +233,8 @@ export default function CreateSpaceModal({
                 disabled={importing}
                 className={`rounded-xl border p-2.5 text-left transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
                   hasSubSpaces && !importing
-                    ? 'border-amber-400 dark:border-amber-500/60 bg-amber-50 dark:bg-amber-500/10 text-amber-900 dark:text-amber-200'
-                    : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                    ? 'border-amber-400 bg-amber-50 text-amber-900'
+                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:text-slate-900'
                 }`}
               >
                 <div className="text-xs font-semibold">Zone with sub-spaces</div>
@@ -245,20 +245,20 @@ export default function CreateSpaceModal({
 
           {!isAddingSubSpace && hasSubSpaces && !importing && (
             <label className="block">
-              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+              <span className="text-xs font-medium text-slate-700">
                 First sub-space name
               </span>
               <input
                 type="text"
                 value={firstSubName}
                 onChange={(e) => setFirstSubName(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none"
+                className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-amber-500 focus:outline-none"
               />
             </label>
           )}
 
           {importing && (
-            <p id="import-sets-size" className="text-[11px] text-slate-500 dark:text-slate-400">
+            <p id="import-sets-size" className="text-[11px] text-slate-500">
               Size and floor finish come from the drawing.
             </p>
           )}
@@ -269,7 +269,7 @@ export default function CreateSpaceModal({
           >
           <div className="grid grid-cols-3 gap-3">
             <label className="block">
-              <span className="text-xs text-slate-700 dark:text-slate-300">Width (m)</span>
+              <span className="text-xs text-slate-700">Width (m)</span>
               <input
                 type="number"
                 min="3"
@@ -277,11 +277,11 @@ export default function CreateSpaceModal({
                 step="any"
                 value={width}
                 onChange={(e) => setWidth(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-2.5 py-2 text-xs text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none"
+                className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-900 focus:border-amber-500 focus:outline-none"
               />
             </label>
             <label className="block">
-              <span className="text-xs text-slate-700 dark:text-slate-300">Depth (m)</span>
+              <span className="text-xs text-slate-700">Depth (m)</span>
               <input
                 type="number"
                 min="3"
@@ -289,31 +289,31 @@ export default function CreateSpaceModal({
                 step="any"
                 value={depth}
                 onChange={(e) => setDepth(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-2.5 py-2 text-xs text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none"
+                className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-900 focus:border-amber-500 focus:outline-none"
               />
             </label>
             <label className="block">
-              <span className="text-xs text-slate-700 dark:text-slate-300">Units (×)</span>
+              <span className="text-xs text-slate-700">Units (×)</span>
               <input
                 type="number"
                 min="1"
                 max="500"
                 value={multiplier}
                 onChange={(e) => setMultiplier(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-2.5 py-2 text-xs text-amber-700 dark:text-amber-300 font-semibold focus:border-amber-500 focus:outline-none"
+                className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-amber-700 font-semibold focus:border-amber-500 focus:outline-none"
               />
             </label>
           </div>
 
           <div className="space-y-2">
-            <span className="text-xs text-slate-700 dark:text-slate-300">
+            <span className="text-xs text-slate-700">
               Floor finish
             </span>
 
             <div className="max-h-40 overflow-y-auto space-y-2 pr-0.5">
               {FLOOR_MATERIAL_GROUPS.map((group) => (
                 <div key={group.id} className="space-y-1">
-                  <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                  <div className="text-[10px] font-semibold text-slate-500">
                     {group.label}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -324,12 +324,12 @@ export default function CreateSpaceModal({
                         onClick={() => setFloorMaterial(mat.id)}
                         className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-left transition cursor-pointer ${
                           floorMaterial === mat.id
-                            ? 'border-amber-500 bg-amber-50 dark:bg-amber-500/15 text-amber-900 dark:text-amber-200'
-                            : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                            ? 'border-amber-500 bg-amber-50 text-amber-900'
+                            : 'border-slate-200 bg-slate-50 text-slate-600 hover:text-slate-900'
                         }`}
                       >
                         <span
-                          className="h-3 w-3 shrink-0 rounded-full border border-slate-400/40 dark:border-white/25"
+                          className="h-3 w-3 shrink-0 rounded-full border border-slate-400/40"
                           style={getMaterialSwatchStyle(mat)}
                         />
                         <span className="text-[11px]">{mat.shortName}</span>
@@ -347,7 +347,7 @@ export default function CreateSpaceModal({
               type="button"
               onClick={handleClose}
               disabled={importBusy}
-              className="rounded-xl bg-slate-100 dark:bg-slate-800 px-4 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+              className="rounded-xl bg-slate-100 px-4 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
             >
               Cancel
             </button>
