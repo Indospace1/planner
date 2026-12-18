@@ -5,6 +5,8 @@ import * as THREE from 'three'
 import GlbFurnitureMesh from './GlbFurnitureMesh'
 import { findFloorMaterial, getSurfaceTexture } from '../utils/surfaceMaterials'
 import { WallsViewController } from './WallsView'
+import { QualityController } from './QualityMenu'
+import { canvasPropsFor, useModelQuality } from '../services/quality'
 import CaptureBridge from './CaptureBridge'
 import RedrawOnLoad from './RedrawOnLoad'
 import { DrawingPlane } from './DrawingOverlay'
@@ -171,6 +173,7 @@ function FitCamera({ bounds, topView, height }) {
 
 export default function ZonePlan3D({ rooms, shell, bounds, productsMap, onSelectSpace, captureRef, drawing, drawingOpacity = 0.5, topView = false }) {
   const [hoverId, setHoverId] = useState(null)
+  const modelQuality = useModelQuality()
   const height = shell?.wallHeight || 2.7
   // Center the plan on the origin so the camera orbits around its middle.
   const ox = -(bounds.x0 + bounds.x1) / 2
@@ -178,7 +181,7 @@ export default function ZonePlan3D({ rooms, shell, bounds, productsMap, onSelect
   const size = Math.max(bounds.w, bounds.d, 6)
 
   return (
-    <Canvas shadows frameloop="demand" dpr={[1, 1.75]} camera={{ fov: FOV, near: 0.1, far: 1000, position: [size, size, size] }}>
+    <Canvas {...canvasPropsFor(modelQuality)} frameloop="demand" camera={{ fov: FOV, near: 0.1, far: 1000, position: [size, size, size] }}>
       <color attach="background" args={['#eef2f6']} />
       <ambientLight intensity={0.8} />
       <hemisphereLight args={['#ffffff', '#cbd5e1', 0.6]} />
@@ -198,6 +201,7 @@ export default function ZonePlan3D({ rooms, shell, bounds, productsMap, onSelect
       />
       <FitCamera bounds={bounds} topView={topView} height={height} />
       <WallsViewController enabled={!topView} />
+      <QualityController />
       <RedrawOnLoad />
       {captureRef && <CaptureBridge captureRef={captureRef} />}
 

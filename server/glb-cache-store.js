@@ -3,6 +3,7 @@ import path from 'node:path';
 import { Storage } from '@google-cloud/storage';
 
 // Where optimized GLBs are kept, in two layers:
+// Keys are "<quality>/<model>-<url hash>-<source fingerprint>.glb".
 //   1. local disk  data/glb-cache/<version>/<key>   fast; lost on redeploy. GLB_LOCAL_CACHE=0 turns it off
 //                                                    (do that on Cloud Run, where local disk uses instance memory).
 //   2. GCS bucket  gs://<GCS_GLB_BUCKET>/<version>/<key>   shared by every server instance; survives redeploys.
@@ -11,19 +12,27 @@ import { Storage } from '@google-cloud/storage';
 
 const WARN_EVERY_MS = 60_000;
 
+// Keys may contain one folder level (e.g. "medium/TIMO-01-<hash>-<fp>.glb"), the same on disk and in the bucket.
 function localLayer(dir) {
-  const file = (key) => path.join(dir, key);
+  const file = (key) => path.join(dir, ...key.split('/'));
   return {
     async get(key) {
       try { return await fs.promises.readFile(file(key)); } catch { return null; }
     },
     async has(key) { return fs.existsSync(file(key)); },
     async put(key, buf) {
-      await fs.promises.mkdir(dir, { recursive: true });
+      await fs.promises.mkdir(path.dirname(file(key)), { recursive: true });
       await fs.promises.writeFile(file(key), buf);
     },
     async list(prefix) {
-      try { return (await fs.promises.readdir(dir)).filter((n) => n.startsWith(prefix)); } catch { return []; }
+      const slash = prefix.lastIndexOf('/');
+      const folder = slash < 0 ? '' : prefix.slice(0, slash + 1);
+      const start = prefix.slice(slash + 1);
+      try {
+        return (await fs.promises.readdir(path.join(dir, folder)))
+          .filter((n) => n.startsWith(start))
+          .map((n) => folder + n);
+      } catch { return []; }
     },
     async remove(key) { await fs.promises.rm(file(key), { force: true }); },
   };

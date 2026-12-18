@@ -1,6 +1,6 @@
 // Product GLBs load through the planner's /api/glb proxy (server/glb-proxy.js), which serves an optimized,
-// cached copy. Where the planner runs without that server (a plain static host), models load from their
-// original URL instead.
+// cached copy at the chosen quality (services/quality.js). Where the planner runs without that server (a plain
+// static host), models load from their original URL instead.
 
 let proxyAvailable = false
 
@@ -15,8 +15,12 @@ export async function initGlbProxy() {
   return proxyAvailable
 }
 
+export const isGlbProxyAvailable = () => proxyAvailable
+
 // The URL to load a product model from: the optimized copy when the proxy is running, else the original.
-export function optimizedGlbUrl(url) {
+// High keeps the URL it had before quality levels, so models already in browser caches stay valid.
+export function optimizedGlbUrl(url, quality = 'high') {
   if (!proxyAvailable || !url || !/^https?:\/\//i.test(url)) return url
-  return `/api/glb?url=${encodeURIComponent(url)}`
+  const q = quality && quality !== 'high' ? `&q=${quality}` : ''
+  return `/api/glb?url=${encodeURIComponent(url)}${q}`
 }

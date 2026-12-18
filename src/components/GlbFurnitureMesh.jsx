@@ -1,10 +1,11 @@
-import React, { Component, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import React, { Component, Suspense, startTransition, useEffect, useMemo, useRef, useState } from 'react'
 import { useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { applyMetalReflections, applySwatchesToScene } from '../utils/materialUtils'
 import { optimizedGlbUrl } from '../services/glbProxy'
-import { useModelUrl } from '../services/modelLoader'
+import { loadModel, useModelUrl } from '../services/modelLoader'
+import { useModelQuality } from '../services/quality'
 import { scheduleBoundsTrees } from '../utils/raycastBvh'
 
 // Parts with this many triangles or more cast and receive no shadows (same limit as 2d_floorplan).
@@ -143,6 +144,28 @@ class GlbErrorBoundary extends Component {
     }
     return this.props.children
   }
+}
+
+// The optimized model URL at the chosen quality (services/quality.js). When only the quality changes, the model on
+// screen stays until the new copy has downloaded, then swaps, like changing video resolution. A copy that fails to
+// download is not swapped in. A different product shows straight away.
+const withoutQuality = (url) => url?.replace(/&q=\w+$/, '')
+function useQualityModelUrl(glbUrl, label) {
+  const quality = useModelQuality()
+  const wanted = glbUrl ? optimizedGlbUrl(glbUrl, quality) : null
+  const [shown, setShown] = useState(wanted)
+  const sameModel = Boolean(shown) && withoutQuality(shown) === withoutQuality(wanted)
+  useEffect(() => {
+    if (!wanted || wanted === shown) return
+    if (!sameModel) { setShown(wanted); return }
+    let live = true
+    const entry = loadModel(wanted, label)
+    entry.promise.then(() => {
+      if (live && !entry.error) startTransition(() => setShown(wanted))
+    })
+    return () => { live = false }
+  }, [wanted, shown, sameModel, label])
+  return sameModel ? shown : wanted
 }
 
 function LoadingPlaceholder({ dimensions }) {
@@ -324,10 +347,11 @@ export default function GlbFurnitureMesh({
     return () => registerGroup(item.instanceId, null)
   }, [registerGroup, item.instanceId])
 
+  const optimizedUrl = useQualityModelUrl(product?.glbUrl, product?.name || product?.sku || 'Product')
+
   if (!product?.glbUrl) return null
 
   // Optimized copy from the /api/glb proxy first; if that fails, the original file; if that fails too, a box.
-  const optimizedUrl = optimizedGlbUrl(product.glbUrl)
   const model = (url) => (
     <Suspense fallback={<LoadingPlaceholder dimensions={product.dimensions} />}>
       <LoadedGlbModel url={url} item={item} product={product} isSelected={isSelected} onRotateStart={isDrawMode ? undefined : onRotateStart} />

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { optimizeGlb } from './glb-optimize.js';
+import { QUALITY, optimizeGlb } from './glb-optimize.js';
 import { createGlbStore } from './glb-cache-store.js';
 
 // GET /api/glb?url=<product GLB>   -> the same model, optimized for Three.js (smaller textures, Draco geometry)
@@ -9,6 +9,7 @@ import { createGlbStore } from './glb-cache-store.js';
 // GET /api/glb/health              -> 204 when the proxy is running (the browser checks this before using it)
 // GET /api/glb/status?url=<same>   -> { phase: 'idle' | 'downloading' | 'optimizing' | 'ready', received, total }
 //                                    so the browser can show progress while the server prepares a model
+// Add &q=medium or &q=fastest for a lighter copy (glb-optimize.js QUALITY; default high), each cached separately.
 // Add &raw=1 to get the original file. Set GLB_OPTIMIZE=0 to turn optimizing off.
 //
 // Re-uploads: the cache key includes a fingerprint of the original file (its GCS generation, else ETag, else
@@ -42,12 +43,19 @@ export function glbProxyMiddleware(root, env = {}) {
   const sources = new Map();    // model url -> { fp, until }: last fingerprint seen
   if (optimize) console.log(`[glb-proxy] optimized models cached in ${store.where}`);
 
-  // Every cached copy of one model URL starts with this; the fingerprint follows.
-  const modelPrefix = (target) => {
+  // Every cached copy of one model URL at one quality starts with this; the fingerprint follows.
+  const modelPrefix = (target, quality) => {
     const slug = path.basename(target.pathname, path.extname(target.pathname)).replace(/[^\w.-]+/g, '_').slice(0, 60) || 'model';
-    return `${slug}-${shortHash(target.href)}-`;
+    return `${quality}/${slug}-${shortHash(target.href)}-`;
   };
-  const keyFor = (target, fp) => `${modelPrefix(target)}${fp}.glb`;
+  const keyFor = (target, quality, fp) => `${modelPrefix(target, quality)}${fp}.glb`;
+
+  // After a re-upload: deletes the copies made from earlier uploads, at every quality.
+  async function removeStale(target, fp) {
+    for (const quality of Object.keys(QUALITY)) {
+      await store.removeOthers(modelPrefix(target, quality), keyFor(target, quality, fp));
+    }
+  }
 
   // Current fingerprint of the original file, or null when the host can't be asked (then the last known one).
   async function sourceFingerprint(target) {
@@ -87,7 +95,7 @@ export function glbProxyMiddleware(root, env = {}) {
 
   // The URL stays the same when the model or optimizeGlb changes, so browsers must revalidate: the ETag holds
   // CACHE_VERSION and the source fingerprint, and an unchanged model costs only a 304.
-  const etagFor = (key) => `"${CACHE_VERSION}-${path.basename(key, '.glb')}"`;
+  const etagFor = (key) => `"${CACHE_VERSION}-${key.replace(/\.glb$/, '').replace(/\//g, '-')}"`;
   function sendGlb(res, buf, extra = {}, etag = null) {
     res.statusCode = 200;
     res.setHeader('Content-Type', 'model/gltf-binary');
@@ -98,24 +106,25 @@ export function glbProxyMiddleware(root, env = {}) {
     res.end(buf);
   }
 
-  // Downloads, optimizes and stores the model. One job per model at a time.
-  function prepare(target, fp) {
-    const jobId = fp ? keyFor(target, fp) : modelPrefix(target);
+  // Downloads, optimizes and stores the model. One job per model and quality at a time.
+  function prepare(target, quality, fp) {
+    const jobId = fp ? keyFor(target, quality, fp) : modelPrefix(target, quality);
     let job = inflight.get(jobId);
     if (job) return job;
     const state = { phase: 'downloading', received: 0, total: 0 };
     progress.set(jobId, state);
     job = (async () => {
       const raw = await download(target, state);
-      const key = keyFor(target, raw.fp || fp || 'nofp');
+      const fingerprint = raw.fp || fp || 'nofp';
+      const key = keyFor(target, quality, fingerprint);
       if (raw.fp) sources.set(target.href, { fp: raw.fp, until: Date.now() + SOURCE_CHECK_MS });
       state.phase = 'optimizing';
       try {
-        const opt = await optimizeGlb(raw.buf);
+        const opt = await optimizeGlb(raw.buf, { quality });
         const out = opt.length < raw.buf.length ? opt : raw.buf;   // never serve a bigger file than the original
         await store.put(key, out);
         // Older optimized copies of this model (from before a re-upload) are no longer needed.
-        store.removeOthers(modelPrefix(target), key).catch(() => {});
+        removeStale(target, fingerprint).catch(() => {});
         return { buf: out, key, rawLen: raw.buf.length, status: 'MISS' };
       } catch (err) {
         console.warn(`[glb-proxy] could not optimize ${target.href}: ${err.message}`);
@@ -137,11 +146,13 @@ export function glbProxyMiddleware(root, env = {}) {
       try { target = new URL(url.searchParams.get('url') ?? ''); } catch { throw fail(400, 'url must be an absolute http(s) URL'); }
       if (!/^https?:$/.test(target.protocol)) throw fail(400, 'url must be an absolute http(s) URL');
       if (!allowed.has(target.host.toLowerCase())) throw fail(403, `Host ${target.host} is not allowed. Add it to GLB_ALLOWED_HOSTS.`);
+      const quality = url.searchParams.get('q') || 'high';
+      if (!QUALITY[quality]) throw fail(400, `q must be one of: ${Object.keys(QUALITY).join(', ')}`);
 
       if (url.pathname === '/api/glb/status') {
         const fp = optimize ? await sourceFingerprint(target) : null;
-        const key = fp && keyFor(target, fp);
-        const state = (key && progress.get(key)) || progress.get(modelPrefix(target))
+        const key = fp && keyFor(target, quality, fp);
+        const state = (key && progress.get(key)) || progress.get(modelPrefix(target, quality))
           || (key && await store.has(key) ? { phase: 'ready' } : { phase: 'idle' });
         res.statusCode = 200;
         res.setHeader('Content-Type', 'application/json');
@@ -152,22 +163,22 @@ export function glbProxyMiddleware(root, env = {}) {
       if (!optimize || url.searchParams.get('raw') === '1') return sendGlb(res, (await download(target)).buf, { 'X-GLB-Cache': 'BYPASS' });
 
       let fp = await sourceFingerprint(target);
-      let key = fp && keyFor(target, fp);
+      let key = fp && keyFor(target, quality, fp);
       if (!key) {
         // The host could not be asked and no fingerprint is known: serve the newest cached copy if there is one.
-        const [cached] = await store.list(modelPrefix(target));
+        const [cached] = await store.list(modelPrefix(target, quality));
         if (cached) key = cached;
       }
       if (key) {
         const etag = etagFor(key);
         if (req.headers['if-none-match'] === etag) { res.statusCode = 304; res.setHeader('ETag', etag); res.setHeader('Cache-Control', 'no-cache'); return res.end(); }
         const hit = await store.get(key);
-        if (hit) return sendGlb(res, hit.buf, { 'X-GLB-Cache': hit.from === 'bucket' ? 'HIT-BUCKET' : 'HIT' }, etag);
+        if (hit) return sendGlb(res, hit.buf, { 'X-GLB-Cache': hit.from === 'bucket' ? 'HIT-BUCKET' : 'HIT', 'X-GLB-Quality': quality }, etag);
       }
 
-      const job = await prepare(target, fp);
+      const job = await prepare(target, quality, fp);
       // A failed optimize serves the original once; don't let browsers keep it.
-      return sendGlb(res, job.buf, { 'X-GLB-Cache': job.status, 'X-GLB-Original-Bytes': job.rawLen, 'X-GLB-Optimized-Bytes': job.buf.length }, job.status === 'FAILED' ? null : etagFor(job.key));
+      return sendGlb(res, job.buf, { 'X-GLB-Cache': job.status, 'X-GLB-Quality': quality, 'X-GLB-Original-Bytes': job.rawLen, 'X-GLB-Optimized-Bytes': job.buf.length }, job.status === 'FAILED' ? null : etagFor(job.key));
     } catch (err) {
       res.statusCode = err.status || 502;
       res.setHeader('Content-Type', 'application/json');

@@ -24,6 +24,8 @@ import SelectedProductCard from './SelectedProductCard'
 import SelectedGroupCard from './SelectedGroupCard'
 import SelectedElementCard from './SelectedElementCard'
 import { cycleWallsView, WallsViewButton, WallsViewController } from './WallsView'
+import { QualityController, QualityMenu } from './QualityMenu'
+import { canvasPropsFor, useModelQuality } from '../services/quality'
 import AiRenderModal from './AiRenderModal'
 import CaptureBridge from './CaptureBridge'
 import InteriorControls, { DEFAULT_LENS, LENSES, STRAIGHT_LENSES } from './InteriorControls'
@@ -1072,6 +1074,7 @@ export default function SpaceCanvas3D({
   const rotateLabelRef = useRef(null) // angle readout next to the pointer while rotating from the ring
   const [isRenderOpen, setIsRenderOpen] = useState(false)
   const [isDrawMenuOpen, setIsDrawMenuOpen] = useState(false)
+  const modelQuality = useModelQuality()
   const drawMenuRef = useRef(null)
   const isDrawMode = Boolean(drawMode)
   // Multi-selection: the selected ids that still exist in this space (undo can remove some).
@@ -2437,6 +2440,9 @@ export default function SpaceCanvas3D({
         {/* Dimensions: show / hide and unit */}
         <DimensionsMenu />
 
+        {/* Model quality: Auto / High / Medium / Fastest */}
+        <QualityMenu />
+
         {/* Draw Tools Dropdown (Walls view, Floor, Wall) */}
         {!isDrawMode ? (
           <div className="relative" ref={drawMenuRef}>
@@ -2770,12 +2776,11 @@ export default function SpaceCanvas3D({
         />
       )}
       <Canvas
-        shadows
+        {...canvasPropsFor(modelQuality)}
         // Draw only when something changes, and cap the pixel ratio, like 2d_floorplan (view3d.js). Not at all
         // while the 2D plan is shown.
         frameloop={viewMode === '2d' ? 'never' : 'demand'}
         style={viewMode === '2d' ? { visibility: 'hidden', pointerEvents: 'none' } : undefined}
-        dpr={[1, 1.75]}
         camera={{ fov: 42, near: 0.2, far: 1200, position: [14, 14, 16] }}
         onPointerMissed={(e) => {
           // Shift keeps the selection (Shift+click adds; Shift+drag draws a selection box); so does the click
@@ -3062,6 +3067,7 @@ export default function SpaceCanvas3D({
         <CaptureBridge captureRef={captureRef} />
         {drawing && overlay.show && <DrawingPlane underlay={drawing} opacity={overlay.opacity} />}
         <WallsViewController enabled={viewMode === '3d'} />
+        <QualityController />
         <GlRefBridge glRef={glRef} />
         <DropBridge dropRef={dropRef} invalidateRef={invalidateRef} />
         <RedrawOnLoad />
