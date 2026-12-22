@@ -337,6 +337,8 @@ export function getMetalEnvMap(gl) {
 }
 
 // Gives every metallic material under `root` the renderer's reflection map. Non-metal materials are left alone.
+// Sheen is switched off on them: many GLBs (Timo Alu, Dune, Alpine) have a strong cream sheen on the frame, which
+// the reflection map lights up until every aluminium finish looks cream instead of its swatch color.
 export function applyMetalReflections(root, gl) {
   const env = getMetalEnvMap(gl)
   if (!root || !env) return
@@ -344,6 +346,7 @@ export function applyMetalReflections(root, gl) {
     if (!obj.isMesh) return
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
     for (const m of mats) {
+      if (m && m.metalness > 0.01 && m.sheen > 0) m.sheen = 0 // three.js rebuilds the shader by itself
       if (m && m.metalness > 0.01 && (m.envMap !== env || m.envMapIntensity !== METAL_ENV_INTENSITY)) {
         m.envMap = env
         m.envMapIntensity = METAL_ENV_INTENSITY

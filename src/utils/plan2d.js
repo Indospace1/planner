@@ -3,7 +3,7 @@
 // dragging rules the 3D view used for drawing.
 
 import { wallJoints } from './wallMesh'
-import { openingCutout } from './zoneShell'
+import { OPENING, openingCutout, openingType } from './zoneShell'
 
 export const DEFAULT_WALL_THICKNESS = 0.16
 export const DEFAULT_WALL_HEIGHT = 3.0
@@ -14,7 +14,8 @@ export const wallClosed = (pts) =>
 
 // Every straight piece of every wall, ready to draw: its outline split around doors and windows, with each end
 // cut to meet its neighbours (utils/wallMesh.js wallJoints, the same cuts as the 3D walls).
-//   { wallId, seg, a, b, len, u, n, T, H, polys: [[x, z][]], openings: [{ oi, c, half, type, hinge, far }] }
+//   { wallId, seg, a, b, len, u, n, T, H, polys: [[x, z][]], openings: [{ oi, c, half, type, hinge, far }], lo, hi }
+// lo, hi: the stretch along the piece (m) that openings keep to, clear of its corners.
 // u runs a -> b, n = (-uz, ux) is the piece's left (the +z side of its 3D frame).
 export function wallPieces(walls) {
   const segs = []
@@ -63,7 +64,7 @@ export function wallPieces(walls) {
         s0 = o.c + o.half
       }
       push(s0, null)
-      out.push({ wallId: w.id, seg: i, a, b, len, u, n, T, H, polys, openings, at })
+      out.push({ wallId: w.id, seg: i, a, b, len, u, n, T, H, polys, openings, at, lo, hi })
     }
   }
   return out
@@ -190,27 +191,89 @@ export function wallMoveSnap(pts, dx, dz, targetPts, targetSegs, tol) {
   return best
 }
 
-// A door or window follows the pointer along its wall, onto whichever piece is nearest that it fits on, in 5 cm
-// steps (free: exact). Returns the wall's new openings, or null when nothing changes.
-export function slideOpening(wall, oi, p, free) {
-  const o = wall?.openings?.[oi]
-  const pts = wall?.points
-  if (!o || !Array.isArray(pts)) return null
+const MIN_OPENING = 0.5 // m: the narrowest a door or window is made to fit a short side
+const OTHER_WALL_REACH = 0.5 // m: how near the pointer must be to another wall to take the opening there
+const MIN_HOST_HEIGHT = 1.8 // m: lower walls (railings, fences) take no openings from other walls
+
+// Where an opening of the given width fits on a piece, nearest to `along` (m from the piece's start): clear of the
+// corners and of the other openings, narrower when no free stretch takes its full width. { c, width } or null.
+function fitOnPiece(pc, width, along, skipOi, free) {
+  const gaps = []
+  let from = pc.lo
+  for (const o of pc.openings) {
+    if (o.oi === skipOi) continue
+    gaps.push([from, o.c - o.half])
+    from = Math.max(from, o.c + o.half)
+  }
+  gaps.push([from, pc.hi])
+  const room = ([a, b]) => Math.floor((b - a - 0.002) * 100) / 100
+  const full = gaps.filter((g) => room(g) >= width)
+  const usable = full.length ? full : gaps.filter((g) => room(g) >= Math.min(MIN_OPENING, width)).sort((a, b) => room(b) - room(a)).slice(0, 1)
   let best = null
-  for (let i = 0; i + 1 < pts.length; i++) {
-    const [ax, az] = pts[i], [bx, bz] = pts[i + 1]
-    const len = Math.hypot(bx - ax, bz - az)
-    if (len < (o.width || 0.9) + 0.2) continue
-    const s = segmentDistance(p, pts[i], pts[i + 1])
-    if (!best || s.d < best.d) best = { d: s.d, seg: i, along: s.t * len, len }
+  for (const g of usable) {
+    const w = Math.min(width, room(g))
+    const clamp = (c) => Math.max(g[0] + w / 2, Math.min(g[1] - w / 2, c))
+    const c = clamp(free ? along : Math.round(clamp(along) / 0.05) * 0.05)
+    const d = Math.abs(c - along)
+    if (!best || d < best.d) best = { d, c, width: w }
+  }
+  return best
+}
+
+// A door or window follows the pointer p onto the nearest wall side with room for it, on its own wall or on another
+// one close to the pointer, in 5 cm steps (free: exact). `opening` is it as it was when the drag began, so one that
+// was narrowed for a short side gets its width back on a longer one. otherWalls: false keeps it on its own wall.
+// Returns { walls, wallId, oi, changed } (wallId and oi: where it is now), or null when it fits nowhere.
+export function moveOpening(walls, wallId, oi, opening, p, { free = false, otherWalls = true } = {}) {
+  const width = opening.width || OPENING[openingType(opening.type)].width
+  let best = null
+  for (const pc of wallPieces(walls)) {
+    const own = pc.wallId === wallId
+    const s = segmentDistance(p, pc.a, pc.b)
+    if (!own && (!otherWalls || s.d > OTHER_WALL_REACH || pc.H < MIN_HOST_HEIGHT)) continue
+    if (best && (s.d > best.d + 1e-6 || (s.d > best.d - 1e-6 && !own))) continue
+    const fit = fitOnPiece(pc, width, s.t * pc.len, own ? oi : -1, free)
+    if (!fit) continue
+    const t = Number((fit.c / pc.len).toFixed(4))
+    if (!openingCutout({ ...opening, t, width: fit.width }, pc.len, pc.H)) continue
+    best = { d: s.d, wallId: pc.wallId, seg: pc.seg, t, width: fit.width }
   }
   if (!best) return null
-  const half = (o.width || 0.9) / 2
-  let c = Math.max(half + 0.05, Math.min(best.len - half - 0.05, best.along))
-  if (!free) c = Math.max(half + 0.05, Math.min(best.len - half - 0.05, Math.round(c / 0.05) * 0.05))
-  const t = Number((c / best.len).toFixed(4))
-  if ((o.seg | 0) === best.seg && Math.abs((o.t ?? 0) - t) < 1e-4) return null
-  return wall.openings.map((x, idx) => (idx === oi ? { ...x, seg: best.seg, t } : x))
+  const next = { ...opening, seg: best.seg, t: best.t, width: best.width }
+  if (best.wallId === wallId) {
+    const cur = walls.find((w) => w.id === wallId).openings[oi]
+    const changed = (cur.seg | 0) !== next.seg || Math.abs((cur.t ?? 0) - next.t) > 1e-4 || cur.width !== next.width
+    return { walls: walls.map((w) => (w.id === wallId ? { ...w, openings: w.openings.map((o, i) => (i === oi ? next : o)) } : w)), wallId, oi, changed }
+  }
+  let nextOi = 0
+  const out = walls.map((w) => {
+    if (w.id === wallId) return { ...w, openings: w.openings.filter((_, i) => i !== oi) }
+    if (w.id !== best.wallId) return w
+    nextOi = (w.openings || []).length
+    return { ...w, openings: [...(w.openings || []), next] }
+  })
+  return { walls: out, wallId: best.wallId, oi: nextOi, changed: true }
+}
+
+// A wall without its side `seg`, as what is left of it: nothing (it was the only side), one wall (an end side, or a
+// side of a closed loop, which opens there) or two (a middle side). Doors and windows stay on their own sides; those
+// on the removed side go with it. Returns [{ points, openings }].
+export function removeWallSide(wall, seg) {
+  const pts = wall?.points || []
+  const n = pts.length - 1
+  if (seg < 0 || seg >= n) return [{ points: pts, openings: wall?.openings || [] }]
+  const part = (points, toSeg) => ({
+    points,
+    openings: (wall.openings || []).flatMap((o) => {
+      const i = o.seg | 0
+      const to = i === seg ? -1 : toSeg(i)
+      return to >= 0 && to < points.length - 1 ? [{ ...o, seg: to }] : []
+    }),
+  })
+  const parts = wallClosed(pts)
+    ? [part([...pts.slice(seg + 1), ...pts.slice(1, seg + 1)], (i) => (i - seg - 1 + n) % n)]
+    : [part(pts.slice(0, seg + 1), (i) => (i < seg ? i : -1)), part(pts.slice(seg + 1), (i) => i - seg - 1)]
+  return parts.filter((x) => x.points.length >= 2)
 }
 
 // The corner angle at the last draft point, when the live segment is neither square nor straight on.

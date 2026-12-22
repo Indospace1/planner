@@ -6,9 +6,9 @@ import { computePolygonArea } from '../utils/spaceUtils'
 import { planIcon, planIconKey } from '../utils/planIcons'
 import {
   cornerAngle,
+  moveOpening,
   pointInPolygon,
   segmentDistance,
-  slideOpening,
   snapPoint,
   snapTargets,
   wallClosed,
@@ -32,6 +32,7 @@ const C = {
     labelBg: 'rgba(255,255,255,0.85)',
 }
 const SELECT = '#f59e0b'
+const DELETE_SIDE = '#e11d48' // the wall side whose row is under the pointer in the wall card
 const OPENING_HANDLE = '#0ea5e9'
 const SNAP = '#16a34a'
 const FLOOR_EDGE = '#d97706'
@@ -108,7 +109,7 @@ export default function PlanCanvas2D(props) {
     else if (g?.kind === 'sfMove' && g.moved) subFloors = subFloors.map((sf) => (sf.id === g.id ? { ...sf, points: sf.points.map(([x, z]) => [x + g.dx, z + g.dz]) } : sf))
     else if (g?.kind === 'wallNode' && g.points) walls = walls.map((w) => (w.id === g.id ? { ...w, points: g.points } : w))
     else if (g?.kind === 'sfNode' && g.points) subFloors = subFloors.map((sf) => (sf.id === g.id ? { ...sf, points: g.points } : sf))
-    else if (g?.kind === 'opening' && g.openings) walls = walls.map((w) => (w.id === g.id ? { ...w, openings: g.openings } : w))
+    else if (g?.kind === 'opening' && g.walls) walls = g.walls
     const wallsChanged = walls !== (s.walls || [])
     return { walls, subFloors, items, pieces: wallsChanged ? wallPieces(walls) : L.pieces }
   }
@@ -220,7 +221,9 @@ export default function PlanCanvas2D(props) {
     }
 
     // Sub-floors
-    const sel = L.selectedElement
+    // A door being dragged onto another wall takes the selection with it.
+    const og = ui.current.gesture
+    const sel = og?.kind === 'opening' ? { type: 'wall', id: og.id } : L.selectedElement
     for (const sf of subFloors) {
       if ((sf.points || []).length < 3) continue
       path(sf.points)
@@ -269,6 +272,7 @@ export default function PlanCanvas2D(props) {
       const mat = findWallMaterial(w?.material) || findWallMaterial('wall-wpc-teak')
       const isSel = sel?.type === 'wall' && sel.id === pc.wallId
       g.fillStyle = isSel ? SELECT : mat?.transparent ? C.glass : pc.H < 1.3 ? C.lowWall : C.wall
+      if (isSel && L.hoverSide?.wallId === pc.wallId && L.hoverSide.seg === pc.seg) g.fillStyle = DELETE_SIDE
       for (const poly of pc.polys) { path(poly); g.fill() }
       for (const o of pc.openings) drawOpening(g, pc, o, C, v)
     }
@@ -767,10 +771,11 @@ export default function PlanCanvas2D(props) {
       ui.current.mark = mark
       g.points = sf.points.map((pt, idx) => (idx === g.index ? q : pt))
     } else if (g.kind === 'opening') {
-      const w = (s.walls || []).find((x) => x.id === g.id)
-      const base = g.openings ? { ...w, openings: g.openings } : w
-      const next = slideOpening(base, g.oi, p, e.altKey)
-      if (next) g.openings = next
+      // Always from where it was when the drag began; g.id and g.oi are where it is now, maybe on another wall.
+      const walls = s.walls || []
+      g.from ??= { id: g.id, oi: g.oi, opening: walls.find((x) => x.id === g.id)?.openings?.[g.oi] }
+      const next = g.from.opening && moveOpening(walls, g.from.id, g.from.oi, g.from.opening, p, { free: e.altKey })
+      if (next) Object.assign(g, { walls: next.changed ? next.walls : null, id: next.wallId, oi: next.oi })
     } else if (g.kind === 'draftNode') {
       const { p: q, mark } = snap(p, { skip: { kind: 'draft', index: g.index }, free: e.altKey })
       ui.current.mark = mark
@@ -823,7 +828,7 @@ export default function PlanCanvas2D(props) {
     else if (g.kind === 'sfMove' && (g.dx || g.dz)) L.onUpdateSubFloor?.(g.id, { points: g.pts.map(([x, z]) => [r2(x + g.dx), r2(z + g.dz)]) })
     else if (g.kind === 'wallNode' && g.points) L.onUpdateWall?.(g.id, { points: g.points })
     else if (g.kind === 'sfNode' && g.points) L.onUpdateSubFloor?.(g.id, { points: g.points })
-    else if (g.kind === 'opening' && g.openings) L.onUpdateWall?.(g.id, { openings: g.openings })
+    else if (g.kind === 'opening' && g.walls) L.onMoveOpening?.(g.walls, g.id)
     else if (g.kind === 'marquee') {
       const x0 = Math.min(g.start[0], g.end[0]), x1 = Math.max(g.start[0], g.end[0])
       const z0 = Math.min(g.start[1], g.end[1]), z1 = Math.max(g.start[1], g.end[1])

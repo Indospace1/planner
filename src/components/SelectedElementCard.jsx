@@ -25,6 +25,16 @@ function getWallSegments(wall) {
   return segs
 }
 
+// The wall's own index of the i-th listed side (getWallSegments leaves out sides with no length).
+function sideIndex(wall, i) {
+  const pts = wall.points
+  let n = -1
+  for (let k = 0; k < pts.length - 1; k++) {
+    if (Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]) >= 0.005 && ++n === i) return k
+  }
+  return -1
+}
+
 // A floor's points form a closed polygon: include the edge from the last point back to the first.
 function getFloorSegments(subFloor) {
   const pts = subFloor?.points || []
@@ -32,8 +42,9 @@ function getFloorSegments(subFloor) {
   return getWallSegments({ points: [...pts, pts[0]] })
 }
 
-// Total length plus, when there is more than one, each side's length.
-function LengthSection({ label, segs, unit }) {
+// Total length plus, when there is more than one, each side's length. With onDeleteSide each side also gets a delete
+// button, and onHoverSide(index | null) lets the plan show which side a row is.
+function LengthSection({ label, segs, unit, onDeleteSide, onHoverSide }) {
   if (!segs.length) return null
   const total = segs.reduce((s, l) => s + l, 0)
   return (
@@ -45,9 +56,27 @@ function LengthSection({ label, segs, unit }) {
       {segs.length > 1 && (
         <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1 max-h-28 overflow-y-auto">
           {segs.map((len, i) => (
-            <div key={i} className="flex items-baseline justify-between text-[10px]">
+            <div
+              key={i}
+              className="flex items-center justify-between gap-1 text-[10px]"
+              onPointerEnter={onHoverSide && (() => onHoverSide(i))}
+              onPointerLeave={onHoverSide && (() => onHoverSide(null))}
+            >
               <span className="text-amber-800/70">Side {i + 1}</span>
-              <span className="font-semibold tabular-nums text-slate-700">{formatLengthWithUnit(len, unit)}</span>
+              <span className="ml-auto font-semibold tabular-nums text-slate-700">{formatLengthWithUnit(len, unit)}</span>
+              {onDeleteSide && (
+                <button
+                  type="button"
+                  onClick={() => { onHoverSide?.(null); onDeleteSide(i) }}
+                  onFocus={() => onHoverSide?.(i)}
+                  onBlur={() => onHoverSide?.(null)}
+                  title={`Delete side ${i + 1}, with its doors and windows`}
+                  aria-label={`Delete side ${i + 1}`}
+                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-rose-600 hover:bg-rose-100 transition cursor-pointer"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              )}
             </div>
           ))}
         </div>
@@ -246,6 +275,8 @@ export default function SelectedElementCard({
   onDeleteSubFloor,
   onUpdateWall,
   onDeleteWall,
+  onDeleteWallSide,
+  onHoverWallSide,
   onClose,
 }) {
   const open = Boolean(selectedSubFloor || selectedWall) && !hidden
@@ -380,7 +411,15 @@ export default function SelectedElementCard({
       )}
 
       {!isSubFloor && wall && <OpeningsSection key={wall.id} wall={wall} onUpdateWall={onUpdateWall} imperial={imperial} r={r} />}
-      {!isSubFloor && wall && <LengthSection label="Length" segs={getWallSegments(wall)} unit={unit} />}
+      {!isSubFloor && wall && (
+        <LengthSection
+          label="Length"
+          segs={getWallSegments(wall)}
+          unit={unit}
+          onDeleteSide={onDeleteWallSide && ((i) => onDeleteWallSide(wall.id, sideIndex(wall, i)))}
+          onHoverSide={onHoverWallSide && ((i) => onHoverWallSide(i === null ? null : { wallId: wall.id, seg: sideIndex(wall, i) }))}
+        />
+      )}
       {isSubFloor && <LengthSection label="Perimeter" segs={getFloorSegments(subFloor)} unit={unit} />}
     </div>
   )

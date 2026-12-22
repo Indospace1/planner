@@ -20,6 +20,7 @@ import {
   normalizeToken,
   setStoredAuthToken,
 } from './services/authService'
+import { removeWallSide } from './utils/plan2d'
 import { getDefaultSwatchesForProduct } from './utils/materialUtils'
 import { track } from './services/analytics'
 import { loadPlannerFromBucket, savePlannerToBucket } from './services/plannerCloudService'
@@ -1076,6 +1077,14 @@ export default function App() {
     handleUpdateSpaceProps({ walls: next })
   }
 
+  // A door or window was dragged, maybe from one wall to another: both walls change in one step, and the wall it is
+  // on now is the selected one.
+  const handleMoveOpening = (walls, wallId) => {
+    if (!activeSpace) return
+    handleUpdateSpaceProps({ walls })
+    handleSelectElement({ type: 'wall', id: wallId })
+  }
+
   const handleDeleteWall = (wallId) => {
     if (!activeSpace || !wallId) return
     const next = (activeSpace.walls || []).filter((w) => w.id !== wallId)
@@ -1083,6 +1092,21 @@ export default function App() {
     if (selectedElement?.type === 'wall' && selectedElement.id === wallId) {
       setSelectedElement(null)
     }
+  }
+
+  // Deletes one side of a wall. A middle side leaves two walls: the first keeps the id and name.
+  const handleDeleteWallSide = (wallId, seg) => {
+    const walls = activeSpace?.walls || []
+    const wall = walls.find((w) => w.id === wallId)
+    if (!wall) return
+    const parts = removeWallSide(wall, seg)
+    if (!parts.length) { handleDeleteWall(wallId); return }
+    const next = parts.map((part, i) => ({
+      ...wall,
+      ...part,
+      ...(i > 0 && { id: uid('wall'), name: `Wall ${walls.length + i}` }),
+    }))
+    handleUpdateSpaceProps({ walls: walls.flatMap((w) => (w.id === wallId ? next : [w])) })
   }
 
   useEffect(() => {
@@ -1357,7 +1381,9 @@ export default function App() {
           onDeleteSubFloor={handleDeleteSubFloor}
           onAddWall={handleAddWall}
           onUpdateWall={handleUpdateWall}
+          onMoveOpening={handleMoveOpening}
           onDeleteWall={handleDeleteWall}
+          onDeleteWallSide={handleDeleteWallSide}
           onOpenAddProduct={() => setOpenLibrarySignal((n) => n + 1)}
           onOpenSurfaceTab={(tab) => setSurfaceSignal((s) => ({ tab, seq: s.seq + 1 }))}
           drawSignal={drawSignal}
