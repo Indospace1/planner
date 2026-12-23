@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { applyMetalReflections, applySwatchesToScene, makeSolidPartsOpaque } from '../utils/materialUtils'
 import { optimizedGlbUrl } from '../services/glbProxy'
 import { loadModel, useModelUrl } from '../services/modelLoader'
-import { useModelQuality } from '../services/quality'
+import { useQuality } from '../services/quality'
 import { scheduleBoundsTrees } from '../utils/raycastBvh'
 import { revealWhenReady } from '../utils/revealModel'
 
@@ -152,8 +152,8 @@ class GlbErrorBoundary extends Component {
 // download is not swapped in. A different product shows straight away.
 const withoutQuality = (url) => url?.replace(/&q=\w+$/, '')
 function useQualityModelUrl(glbUrl, label) {
-  const quality = useModelQuality()
-  const wanted = glbUrl ? optimizedGlbUrl(glbUrl, quality) : null
+  const { level, ready } = useQuality()
+  const wanted = glbUrl && ready ? optimizedGlbUrl(glbUrl, level) : null
   const [shown, setShown] = useState(wanted)
   const sameModel = Boolean(shown) && withoutQuality(shown) === withoutQuality(wanted)
   useEffect(() => {
@@ -365,7 +365,7 @@ export default function GlbFurnitureMesh({
 
   const optimizedUrl = useQualityModelUrl(product?.glbUrl, product?.name || product?.sku || 'Product')
 
-  if (!product?.glbUrl) return null
+  if (!product?.glbUrl || !optimizedUrl) return null
 
   // Optimized copy from the /api/glb proxy first; if that fails, the original file; if that fails too, a box.
   const model = (url) => (

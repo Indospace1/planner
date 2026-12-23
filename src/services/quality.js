@@ -38,6 +38,12 @@ function guessFromBrowser() {
   return 'high'
 }
 
+// The level for graphics built into the processor (most laptops, many office PCs).
+const BUILT_IN_GPU_LEVEL = 'medium'
+// AMD's built-in graphics are named "... Graphics" (Radeon RX Vega 11 Graphics, Radeon 780M Graphics). Separate cards
+// are not, except some with an RX number (Radeon RX 480 Graphics).
+const AMD_BUILT_IN = /radeon(?!.*\brx\s*\d).*\bgraphics\b/i
+
 // From the graphics card the browser reports, once the 3D view has one.
 export function guessFromGpu(gl) {
   let name = ''
@@ -48,18 +54,21 @@ export function guessFromGpu(gl) {
   } catch { /* unknown card: no opinion */ }
   if (/swiftshader|llvmpipe|software|basic render/i.test(name)) return 'fastest'   // no graphics card at all
   if (/mali|adreno|powervr|videocore/i.test(name)) return 'fastest'               // phone and tablet chips
-  if (/intel(?!.*\barc\b)|uhd|hd graphics|iris/i.test(name)) return 'medium'      // built-in laptop graphics
+  if (/intel(?!.*\barc\b)|uhd|hd graphics|iris/i.test(name) || AMD_BUILT_IN.test(name)) return BUILT_IN_GPU_LEVEL
   return 'high'
 }
 
 let setting = read(SETTING_KEY, QUALITY_SETTINGS) || 'auto'
 let auto = read(AUTO_KEY, QUALITY_LEVELS) || guessFromBrowser()
 let gpuChecked = false
-let snapshot = { setting, level: setting === 'auto' ? auto : setting, auto }
+// ready: the level is final. Auto isn't until the graphics card is known, and models wait for it, so a computer that
+// ends up on Medium does not download every High model first.
+const takeSnapshot = () => ({ setting, level: setting === 'auto' ? auto : setting, auto, ready: setting !== 'auto' || gpuChecked })
+let snapshot = takeSnapshot()
 const listeners = new Set()
 
 function emit() {
-  snapshot = { setting, level: setting === 'auto' ? auto : setting, auto }
+  snapshot = takeSnapshot()
   listeners.forEach((l) => l())
 }
 
@@ -74,9 +83,9 @@ export function setQualitySetting(next) {
 export function noteGpu(gl) {
   if (gpuChecked) return
   gpuChecked = true
-  if (read(AUTO_KEY, QUALITY_LEVELS)) return   // auto already settled on this computer
-  const next = lower(auto, guessFromGpu(gl))
-  if (next !== auto) { auto = next; emit() }
+  // Unless auto already settled on this computer.
+  if (!read(AUTO_KEY, QUALITY_LEVELS)) auto = lower(auto, guessFromGpu(gl))
+  emit()
 }
 
 // The 3D view kept drawing slowly: Auto steps one level down (and remembers it). -> true when it stepped.

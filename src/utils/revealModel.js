@@ -9,6 +9,10 @@
 const MAX_WAIT_MS = 8000
 
 const waiting = [] // { source, show }
+let preparing = 0 // models whose shaders are still being built
+
+// True while any loaded model is still hidden.
+export const modelsWaitingToShow = () => preparing > 0 || waiting.length > 0
 let frame = 0
 
 function showNext() {
@@ -27,9 +31,11 @@ function showNext() {
 export function revealWhenReady({ gl, scene, camera, model, source, show }) {
   let done = false
   const entry = { source, show }
+  preparing += 1
   const enqueue = () => {
     if (done) return
     done = true
+    preparing -= 1
     clearTimeout(timer)
     waiting.push(entry)
     if (!frame) frame = requestAnimationFrame(showNext)
@@ -41,6 +47,7 @@ export function revealWhenReady({ gl, scene, camera, model, source, show }) {
     enqueue()
   }
   return () => {
+    if (!done) preparing -= 1
     done = true
     clearTimeout(timer)
     const i = waiting.indexOf(entry)
