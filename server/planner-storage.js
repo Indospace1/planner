@@ -73,6 +73,7 @@ export function plannerStorageMiddleware(env = {}) {
   const verifyUrl = (env.AUTH_VERIFY_URL || DEFAULT_VERIFY_URL).trim()
   const storage = new Storage(projectId ? { projectId } : undefined)
   const bucket = storage.bucket(bucketName)
+  let lastSignError = null
 
   return async (req, res, next) => {
     let pathname
@@ -118,7 +119,12 @@ export function plannerStorageMiddleware(env = {}) {
       } catch (err) {
         // Local ADC user credentials cannot sign V4 URLs directly without a service account key;
         // fall back to the authenticated /api/planner/file proxy route on the same server.
-        console.warn('[planner-storage] getSignedUrl unavailable, using /api/planner/file proxy:', err?.message || err)
+        // Logged once per reason, since this runs on every planner load.
+        const reason = String(err?.message || err)
+        if (reason !== lastSignError) {
+          lastSignError = reason
+          console.warn('[planner-storage] Signed URLs unavailable, using /api/planner/file instead (normal with a personal gcloud login):', reason)
+        }
         return sendJson(res, 200, {
           userId,
           fileName,
