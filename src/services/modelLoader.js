@@ -39,17 +39,21 @@ export function endTask(key) {
 const SERVER_DOWNLOAD = [0, 35], COMPRESS = [35, 70], BROWSER_DOWNLOAD = [70, 100]
 const within = ([lo, hi], f) => Math.round(lo + (hi - lo) * Math.min(Math.max(f, 0), 1))
 
+// When to first ask the server about a model, and how long to wait between questions.
+const STATUS_FIRST_MS = 1500, STATUS_EVERY_MS = 1000
+
 async function fetchWithProgress(url, key, label) {
   const proxied = url.startsWith('/api/glb?')
   startTask(key, label, proxied ? 'Preparing model…' : 'Downloading model…', 0)
 
-  // While the server works on the model, ask it how far along it is.
+  // While the server works on the model, ask it how far along it is. A model that is already compressed arrives
+  // before the first check, so only slow ones are asked about, one request at a time.
   let headersIn = false
+  let finished = false
   let poll = null
   if (proxied) {
     const statusUrl = url.replace('/api/glb?', '/api/glb/status?')
-    poll = setInterval(async () => {
-      if (headersIn) return
+    const check = async () => {
       try {
         const s = await (await fetch(statusUrl, { cache: 'no-store' })).json()
         if (headersIn) return
@@ -60,7 +64,9 @@ async function fetchWithProgress(url, key, label) {
           updateTask(key, { phase: 'Compressing model for fast loading…', pct: null })
         }
       } catch { /* status is only for display */ }
-    }, 400)
+      if (!headersIn && !finished) poll = setTimeout(check, STATUS_EVERY_MS)
+    }
+    poll = setTimeout(check, STATUS_FIRST_MS)
   }
 
   try {
@@ -88,7 +94,8 @@ async function fetchWithProgress(url, key, label) {
     updateTask(key, { phase: 'Placing model…', pct: 100 })
     return URL.createObjectURL(new Blob(chunks, { type: 'model/gltf-binary' }))
   } finally {
-    if (poll) clearInterval(poll)
+    finished = true
+    clearTimeout(poll)
   }
 }
 

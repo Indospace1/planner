@@ -2,11 +2,12 @@ import React, { Component, Suspense, startTransition, useEffect, useMemo, useRef
 import { useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
-import { applyMetalReflections, applySwatchesToScene } from '../utils/materialUtils'
+import { applyMetalReflections, applySwatchesToScene, makeSolidPartsOpaque } from '../utils/materialUtils'
 import { optimizedGlbUrl } from '../services/glbProxy'
 import { loadModel, useModelUrl } from '../services/modelLoader'
 import { useModelQuality } from '../services/quality'
 import { scheduleBoundsTrees } from '../utils/raycastBvh'
+import { revealWhenReady } from '../utils/revealModel'
 
 // Parts with this many triangles or more cast and receive no shadows (same limit as 2d_floorplan).
 const SHADOW_MAX_TRIS = 25000
@@ -186,6 +187,8 @@ function LoadedGlbModel({ url, item, product, isSelected, onRotateStart }) {
   const gltf = useGLTF(modelUrl)
   const invalidate = useThree((state) => state.invalidate)
   const gl = useThree((state) => state.gl)
+  const get = useThree((state) => state.get)
+  const [ready, setReady] = useState(false)
 
   const materialIndexMap = useMemo(
     () => getSceneMaterialIndexMap(gltf),
@@ -199,6 +202,7 @@ function LoadedGlbModel({ url, item, product, isSelected, onRotateStart }) {
 
   // Clone scene graph per placed instance (shares GPU geometries)
   const clonedScene = useMemo(() => {
+    makeSolidPartsOpaque(gltf.scene) // before copying, so every copy and finish gets it
     const clone = gltf.scene.clone(true)
     // The 2D plan finds the loaded, finish-applied model by this tag to draw its top view (utils/planIcons.js).
     clone.userData.planModel = true
@@ -242,9 +246,21 @@ function LoadedGlbModel({ url, item, product, isSelected, onRotateStart }) {
     invalidate()
   }, [clonedScene, materialIndexMap, product.glbUrl, product.variants, item.swatches, invalidate, gl])
 
+  // Runs after the finishes above are applied, so the shaders built are the ones shown. Only the first time: a
+  // later quality or finish change swaps in place.
+  useEffect(() => {
+    if (ready) return
+    const { scene, camera } = get()
+    return revealWhenReady({ gl, scene, camera, model: clonedScene, source: gltf.scene, show: () => setReady(true) })
+  }, [ready, clonedScene, gltf.scene, gl, get])
+
   return (
     <>
-      <primitive object={clonedScene} position={[metrics.xOffset, metrics.yOffset, metrics.zOffset]} />
+      {/* Mounted while hidden, so the 2D plan can already draw its top view. */}
+      <group visible={ready}>
+        <primitive object={clonedScene} position={[metrics.xOffset, metrics.yOffset, metrics.zOffset]} />
+      </group>
+      {!ready && <LoadingPlaceholder dimensions={product.dimensions} />}
       {isSelected && (
         <RotateRing radius={metrics.ringRadius} onRotateStart={onRotateStart && ((ev) => onRotateStart(item.instanceId, ev))} />
       )}

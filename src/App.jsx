@@ -40,6 +40,8 @@ import ZoneOverview from './components/ZoneOverview'
 import ShortcutsDialog from './components/ShortcutsDialog'
 import { loadProductForPlanner } from './components/ProductLibrary'
 import { useUndoHistory } from './hooks/useUndoHistory'
+import { usePlannerDraft } from './hooks/usePlannerDraft'
+import DraftModal from './components/DraftModal'
 
 function findFirstLeafSpaceId(project) {
   if (!project) return null
@@ -124,6 +126,8 @@ export default function App() {
         setAuthUser(userProfile)
         setAuthError(null)
         await tryAutoLoadCloudPlanner(token, () => cancelled)
+        if (cancelled) return
+        setDraftOffer(draft.start(userProfile?.id))
       } catch (err) {
         if (cancelled) return
         clearStoredAuthToken()
@@ -159,6 +163,7 @@ export default function App() {
       if (!loadedFromCloud) {
         setShowStartupModal(true)
       }
+      setDraftOffer(draft.start(userProfile?.id))
     } catch (err) {
       setAuthError(err.message || 'Invalid username or password.')
     } finally {
@@ -167,6 +172,9 @@ export default function App() {
   }
 
   const handleLogout = () => {
+    draft.stop()
+    setDraftOffer(null)
+    setCloudSavedAt(null)
     clearStoredAuthToken()
     clearProductApiCache()
     setAuthToken('')
@@ -190,6 +198,13 @@ export default function App() {
   // Start empty by default; user chooses "New Project" or "Demo Rio Planner" after login
   const [projects, setProjects] = useState([])
   const history = useUndoHistory(projects, setProjects)
+  const draft = usePlannerDraft({
+    projects,
+    buildPayload: () => buildCurrentPlannerPayload(),
+    onError: () => showPlannerStatus('error', "This browser can't keep a draft of your changes. Use Save planner before you leave."),
+  })
+  const [draftOffer, setDraftOffer] = useState(null) // unsaved work found at startup, until the user chooses
+  const [cloudSavedAt, setCloudSavedAt] = useState(null)
   const [selectedProjectId, setSelectedProjectId] = useState(null)
   const [selectedSpaceId, setSelectedSpaceId] = useState(null)
   // Selected products, like 2d_floorplan: one id is a normal selection, more is a multi-selection (Shift+click,
@@ -265,6 +280,7 @@ export default function App() {
       })
 
     history.silent() // filling in product details is not an undo step
+    draft.skipNext()
     setProjects((prev) =>
       prev.map((proj) => ({
         ...proj,
@@ -340,6 +356,7 @@ export default function App() {
 
       if (authToken) {
         const { fileName: cloudFile } = await savePlannerToBucket(authToken, payload)
+        draft.clear(projects)
         showPlannerStatus('success', `Saved to cloud (${cloudFile})`)
         return
       }
@@ -351,7 +368,8 @@ export default function App() {
     }
   }
 
-  const applyLoadedPlannerPayload = (rawJson, sourceName, tokenOverride = null) => {
+  // isUserWork: a file the user opened is not in the cloud yet, so it is kept as a draft.
+  const applyLoadedPlannerPayload = (rawJson, sourceName, { tokenOverride = null, isUserWork = false } = {}) => {
     const parsed = parsePlannerFilePayload(rawJson)
 
     const nextProject =
@@ -367,6 +385,7 @@ export default function App() {
       : findFirstLeafSpaceId(nextProject)
 
     history.reset() // a loaded file starts a fresh undo history
+    if (!isUserWork) draft.skipNext()
     setProjects(parsed.projects)
     setSelectedProjectId(nextProject?.id || null)
     setSelectedSpaceId(nextSpaceId)
@@ -390,7 +409,8 @@ export default function App() {
       const result = await loadPlannerFromBucket(token)
       if (isCancelled()) return false
       if (result.found && result.data) {
-        applyLoadedPlannerPayload(result.data, result.fileName, token)
+        applyLoadedPlannerPayload(result.data, result.fileName, { tokenOverride: token })
+        setCloudSavedAt(result.data.savedAt || null)
         return true
       }
     } catch (err) {
@@ -399,11 +419,26 @@ export default function App() {
     return false
   }
 
+  const handleRestoreDraft = () => {
+    try {
+      applyLoadedPlannerPayload(draftOffer, 'your unsaved changes')
+      setDraftOffer(null)
+    } catch (err) {
+      console.error(err)
+      showPlannerStatus('error', "The unsaved changes couldn't be opened.")
+    }
+  }
+
+  const handleDiscardDraft = () => {
+    draft.clear()
+    setDraftOffer(null)
+  }
+
   const handleLoadPlannerFile = async (file) => {
     try {
       const text = await file.text()
       const rawJson = JSON.parse(text)
-      applyLoadedPlannerPayload(rawJson, file.name)
+      applyLoadedPlannerPayload(rawJson, file.name, { isUserWork: true })
     } catch (err) {
       console.error(err)
       showPlannerStatus('error', "This file can't be opened. Choose a .json file saved with Save planner.")
@@ -1116,7 +1151,8 @@ export default function App() {
   // A dialog is open: product, project, space and fulfillment dialogs, and the startup screen.
   // Hotkeys are off then, so a key never changes the plan hidden behind a dialog.
   const anyDialogOpen = Boolean(
-    showStartupModal ||
+    draftOffer ||
+      showStartupModal ||
       isNewProjectOpen ||
       editingProject ||
       editingSpace ||
@@ -1470,6 +1506,13 @@ export default function App() {
           setIsNewProjectOpen(true)
         }}
         onLoadDemoPlanner={handleLoadDemoPlanner}
+      />
+
+      <DraftModal
+        draft={draftOffer}
+        cloudSavedAt={cloudSavedAt}
+        onRestore={handleRestoreDraft}
+        onDiscard={handleDiscardDraft}
       />
     </div>
   )

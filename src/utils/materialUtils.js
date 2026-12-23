@@ -356,6 +356,35 @@ export function applyMetalReflections(root, gl) {
   })
 }
 
+// ── Solid parts exported as glass ──
+// Some GLBs mark bolts, rubber feet and paint as see-through glass (KHR_materials_transmission). One such
+// material on screen makes three.js draw the whole scene an extra time, with its own set of shaders. Those parts
+// are solid, so the effect is switched off; any other material, such as real glass, keeps it.
+const SOLID_PART = /bolt|shoe|coat/i
+
+export function makeSolidPartsOpaque(root) {
+  root?.traverse((obj) => {
+    if (!obj.isMesh) return
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
+    for (const m of mats) {
+      if (m?.transmission > 0 && SOLID_PART.test(m.name)) m.transmission = 0
+    }
+  })
+}
+
+// ── Black stone tops ──
+// C5 Saint Matt Black and C1 Marquina Marble are so dark that, with nothing to reflect, they show as a flat black
+// shape. A faint grey sheen and brighter veins stand in for the reflection. A real reflection map looked similar
+// but added shaders, about 1 s more loading on a full showroom floor; these are plain values, so they add none.
+const BLACK_STONE = /(stone|ceramic).*black/i
+const BLACK_STONE_SHEEN = 0.028
+const BLACK_STONE_VEINS = 2.5
+
+function liftBlackStone(mat) {
+  mat.color?.setScalar(BLACK_STONE_VEINS)
+  mat.emissive?.setScalar(BLACK_STONE_SHEEN)
+}
+
 // API flags arrive as booleans, numbers or strings ("false", "0", "yes").
 const toBool = (v) =>
   typeof v === 'boolean' ? v : typeof v === 'number' ? v !== 0 : ['true', '1', 'yes', 'y'].includes(String(v ?? '').trim().toLowerCase())
@@ -407,6 +436,7 @@ export function getConfiguredMaterial(
       origMap: origMat.map || null,
       onTextureReady,
     })
+    if (BLACK_STONE.test(swatch?.name || '')) liftBlackStone(mat)
   } else if (swatch) {
     ApplyColor(mat, swatch, materialProperties)
   }
